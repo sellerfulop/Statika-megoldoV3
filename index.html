@@ -4173,7 +4173,7 @@ function xsCompute() {
 function xsMN() { return { sig: xL('σ normálfeszültség', 'σ normal stress'), tau: xL('τ nyírófeszültség', 'τ shear stress'), hmh: xL('σred (Huber–Mises)', 'σred (von Mises)') }[XS.mode]; }
 function xsSvg(R, big, exp) {
   const g = R.g, bb = g.bb, bw = bb.z1 - bb.z0, bh = bb.y1 - bb.y0, id = big ? 'b' : 'm';
-  const W = big ? 900 : 280, H = big ? 600 : 205, cx = big ? 230 : 140, cy = big ? 245 : 88, box = big ? 330 : 134, s = Math.min(box / bw, box / bh);
+  const W = big ? 1000 : 280, H = big ? 640 : 205, cx = big ? 230 : 140, cy = big ? 245 : 88, box = big ? 330 : 134, s = Math.min(box / bw, box / bh);
   const X = z => cx + s * (z - (bb.z0 + bb.z1) / 2), Y = y => cy + s * (y - (bb.y0 + bb.y1) / 2);
   const d = g.P.map(Q => 'M' + Q.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L') + 'Z').join('');
   const tx = (x, y, t, a, sz, c, w) => `<text x="${x}" y="${y}" text-anchor="${a || 'start'}" font-size="${sz || 11}" fill="${c || '#111'}"${w ? ' font-weight="700"' : ''}>${t}</text>`;
@@ -4231,12 +4231,44 @@ function xsSvg(R, big, exp) {
   else o += tx(bx0, ly, '0', 'start', fs) + tx(bx1, ly, R.vm.toFixed(1), 'end', fs);
   if (big) {
     const prof = (bxp, fn, col, ti) => {
-      const n = 48, pts = []; let vm = 1e-12;
-      for (let i = 0; i <= n; i++) { const y = bb.y0 + bh * i / n, v = fn(y); pts.push([y, v]); vm = Math.max(vm, Math.abs(v)); }
-      const q = pts.map(([y, v]) => `L${(bxp + v * 95 / vm).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
+      const fy = v => { const t = Math.abs(v) < 5e-2 ? 0 : v; return (Math.round(t * 10) / 10).toString(); };
+      const n = 96, d = 1e-4 * bh, ys = [];
+      for (let i = 0; i <= n; i++) ys.push(bb.y0 + bh * i / n);
+      const vy = [...new Set(g.P.flat().map(q => +q[1].toFixed(6)))].filter(v => v > bb.y0 + 2 * d && v < bb.y1 - 2 * d);
+      vy.forEach(v => ys.push(v - d, v + d));
+      ys.sort((a, b) => a - b);
+      const pts = ys.map(y => [y, fn(y)]); let vm = 1e-12;
+      pts.forEach(([, v]) => { vm = Math.max(vm, Math.abs(v)); });
+      const sc = v => v * 95 / vm;
+      const q = pts.map(([y, v]) => `L${(bxp + sc(v)).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
       let r = `<path d="M${bxp} ${Y(bb.y0)}${q}L${bxp} ${Y(bb.y1)}Z" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2"/><line x1="${bxp}" y1="${Y(bb.y0) - 6}" x2="${bxp}" y2="${Y(bb.y1) + 6}" stroke="#111"/>`;
       r += tx(bxp, Y(bb.y0) - 24, ti, 'middle', 13, col, 1);
-      [pts[0], pts[n]].forEach(([y, v], i) => { r += tx(bxp + (v >= 0 ? 6 : -6), Y(y) + (i ? 14 : -5), v.toFixed(2), v >= 0 ? 'start' : 'end', 11, col, 1); });
+      // nevezetes pontok: [y, érték, prioritás]
+      const cand = [[bb.y0, fn(bb.y0), 0], [bb.y1, fn(bb.y1), 0]];
+      if (0 > bb.y0 && 0 < bb.y1) cand.push([0, fn(0), 2]);
+      vy.forEach(v => { const a = fn(v - d), b = fn(v + d); cand.push([v, a, 1]); if (Math.abs(a - b) > 1e-3 * vm) cand.push([v, b, 1]); });
+      const v0 = fn(bb.y0), v1 = fn(bb.y1);
+      if (v0 * v1 < 0) { const yz = bb.y0 + bh * v0 / (v0 - v1); cand.push([yz, 0, 1]); }
+      const m = 120, u = []; for (let i = 0; i <= m; i++) { const y = bb.y0 + bh * i / m; u.push([y, fn(y)]); }
+      let gi = 0; u.forEach((a, i) => { if (Math.abs(a[1]) > Math.abs(u[gi][1])) gi = i; });
+      cand.push([u[gi][0], u[gi][1], 1]);
+      for (let i = 4; i <= m - 4; i++) {
+        const w = u.slice(i - 4, i + 5).map(a => a[1]), c = u[i][1], mx = Math.max(...w), mn = Math.min(...w), e = Math.max(Math.abs(w[0] - c), Math.abs(w[8] - c));
+        if (e > 0.01 * vm && (c >= mx - 1e-12 || c <= mn + 1e-12)) cand.push([u[i][0], c, 3]);
+      }
+      cand.sort((a, b) => a[2] - b[2]);
+      const acc = [];
+      cand.forEach(c => { if (!acc.some(a => Math.abs(a[0] - c[0]) < .012 * bh && Math.abs(a[1] - c[1]) < .03 * vm)) acc.push(c); });
+      acc.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+      const lab = acc.map(([y, v]) => ({ y, v, py: Y(y), ly: Y(y) }));
+      for (let i = 1; i < lab.length; i++) if (lab[i].ly < lab[i - 1].ly + 13) lab[i].ly = lab[i - 1].ly + 13;
+      const lim = Y(bb.y1) + 30; for (let i = lab.length - 1; i >= 0; i--) { const mxy = i === lab.length - 1 ? lim : lab[i + 1].ly - 13; if (lab[i].ly > mxy) lab[i].ly = mxy; }
+      lab.forEach(L => {
+        const px = bxp + sc(L.v), lx = bxp + Math.max(0, sc(L.v)) + 12;
+        if (Math.abs(L.ly - L.py) > 2 || lx - px > 14) r += `<line x1="${px.toFixed(1)}" y1="${L.py.toFixed(1)}" x2="${lx - 2}" y2="${(L.ly - 3.5).toFixed(1)}" stroke="${col}" stroke-width=".7" stroke-dasharray="2 2"/>`;
+        r += `<circle cx="${px.toFixed(1)}" cy="${L.py.toFixed(1)}" r="3.2" fill="#fff" stroke="${col}" stroke-width="1.8"/>`;
+        r += `<text x="${lx}" y="${(L.ly).toFixed(1)}" font-size="10.5" font-weight="700" fill="${col}" stroke="#fff" stroke-width="3" paint-order="stroke">${L.v.toFixed(2)}  <tspan font-weight="400">(y=${fy(L.y)})</tspan></text>`;
+      });
       return r;
     };
     o += prof(530, y => R.sig(0, y), '#0033cc', 'σ(y) [MPa]');
@@ -4246,7 +4278,8 @@ function xsSvg(R, big, exp) {
     o += tx(24, 524, `N = ${xF(F.N)} kN   V${d3 ? 'y' : ''} = ${xF(F.Vy)} kN   M${d3 ? 'z' : ''} = ${xF(F.Mz)} kNm` + (d3 ? `   Vz = ${xF(F.Vz || 0)} kN   My = ${xF(F.My || 0)} kNm   Mx = ${xF(F.Mx || 0)} kNm` : ''), 'start', 13);
     o += tx(24, 546, `σmax = ${R.smax.toFixed(2)}   σmin = ${R.smin.toFixed(2)}   τmax = ${R.tm.toFixed(2)}   σred,max = ${R.hm.toFixed(2)}  [MPa]`, 'start', 13);
     o += tx(24, 568, xL('Szaggatott vonal: semleges tengely (σ = 0)  ·  Méretek [mm]  ·  α: a semleges tengely szöge a z tengelyhez', 'Dashed line: neutral axis (σ = 0)  ·  Dimensions [mm]  ·  α: neutral axis angle to the z axis'), 'start', 11, '#555');
-    if (Math.abs(F.Mx || 0) > 1e-9 && !g.tors) o += tx(24, 586, xL('A csavarásból adódó τ csak kör és cső szelvényre jelenik meg.', 'Torsional τ is shown for circular and tube sections only.'), 'start', 11, '#cc1100');
+    o += tx(24, 586, xL('Függvényábrák: ○ nevezetes pont, érték [MPa] és (y [mm] a súlyponttól, lefelé pozitív)', 'Diagrams: ○ notable point, value [MPa] and (y [mm] from centroid, positive downward)'), 'start', 11, '#555');
+    if (Math.abs(F.Mx || 0) > 1e-9 && !g.tors) o += tx(24, 604, xL('A csavarásból adódó τ csak kör és cső szelvényre jelenik meg.', 'Torsional τ is shown for circular and tube sections only.'), 'start', 11, '#cc1100');
   }
   return o + '</svg>';
 }
