@@ -4168,7 +4168,7 @@ function xsCompute() {
     else { const a = bb.y0 - py, b = bb.y1 + py; na = [[-(C0 + C2 * a) / C1, a], [-(C0 + C2 * b) / C1, b]]; }
   }
   const stops = (isS ? XCD : XCS).map(([t, q]) => `<stop offset="${isS ? (t + 1) / 2 : t}" stop-color="rgb(${q})"/>`).join('');
-  return { x, kind, f, g, sig, tv, url: cv.toDataURL(), vm, isS, smax, smin, pmax, pmin, tm, hm, na, stops, pad: [pz, py] };
+  return { x, kind, f, g, sig, tv, url: cv.toDataURL(), vm, isS, smax, smin, pmax, pmin, tm, hm, na, stops, pad: [pz, py], C: [C0, C1, C2] };
 }
 function xsMN() { return { sig: xL('σ normálfeszültség', 'σ normal stress'), tau: xL('τ nyírófeszültség', 'τ shear stress'), hmh: xL('σred (Huber–Mises)', 'σred (von Mises)') }[XS.mode]; }
 function xsSvg(R, big, exp) {
@@ -4185,6 +4185,41 @@ function xsSvg(R, big, exp) {
   o += `<line x1="${X(bb.z0) - 8}" y1="${Y(0)}" x2="${X(bb.z1) + 8}" y2="${Y(0)}" stroke="#111" stroke-width=".6" stroke-dasharray="6 3 1 3"/><line x1="${X(0)}" y1="${Y(bb.y0) - 8}" x2="${X(0)}" y2="${Y(bb.y1) + 8}" stroke="#111" stroke-width=".6" stroke-dasharray="6 3 1 3"/>`;
   o += tx(X(bb.z1) + 10, Y(0) + 4, 'z', 'start', 11) + tx(X(0) + 5, Y(bb.y1) + 18, 'y ↓', 'start', 11);
   if (R.na) o += `<line clip-path="url(#xn${id})" x1="${X(R.na[0][0])}" y1="${Y(R.na[0][1])}" x2="${X(R.na[1][0])}" y2="${Y(R.na[1][1])}" stroke="#111" stroke-width="${big ? 2 : 1.4}" stroke-dasharray="7 4"/>`;
+  if (big) {
+    const DC = '#0a3fd1', fm = v => { const t = Math.abs(v) < 5e-4 ? 0 : v; return (Math.round(t * 10) / 10).toString(); };
+    const [C0, C1, C2] = R.C, eps = 1e-9;
+    // ticks: [koordináta, kell-e kiterjesztő vonal a semleges tengelyhez]
+    const hz = [bb.z0, 0, bb.z1], vt = [bb.y0, 0, bb.y1];
+    if (R.na) {
+      if (Math.abs(C2) > eps) { const yn = -(C0 + C1 * bb.z0) / C2; if (yn > bb.y0 + 1e-6 * bh && yn < bb.y1 - 1e-6 * bh) vt.push(yn); }
+      if (Math.abs(C1) > eps) { const zn = -(C0 + C2 * bb.y0) / C1; if (zn > bb.z0 + 1e-6 * bw && zn < bb.z1 - 1e-6 * bw) hz.push(zn); }
+    }
+    const uniq = (arr, tol) => { const r = []; arr.sort((a, b) => a - b).forEach(v => { if (!r.length || v - r[r.length - 1] > tol) r.push(v); }); return r; };
+    const hT = uniq(hz, 1e-6 * bw), vT = uniq(vt, 1e-6 * bh);
+    const yl = Y(bb.y0) - 26, xl = X(bb.z0) - 26, sl = 4;
+    // vízszintes méretlánc (felül)
+    hT.forEach(z => { o += `<line x1="${X(z)}" y1="${Y(bb.y0) - 3}" x2="${X(z)}" y2="${yl - 6}" stroke="${DC}" stroke-width=".8"/><line x1="${X(z) - sl}" y1="${yl + sl}" x2="${X(z) + sl}" y2="${yl - sl}" stroke="${DC}" stroke-width="1.6"/>`; });
+    o += `<line x1="${X(hT[0])}" y1="${yl}" x2="${X(hT[hT.length - 1])}" y2="${yl}" stroke="${DC}" stroke-width="1"/>`;
+    for (let i = 0; i + 1 < hT.length; i++) o += tx(((X(hT[i]) + X(hT[i + 1])) / 2).toFixed(1), yl - 5, fm(hT[i + 1] - hT[i]), 'middle', 11, DC, 1);
+    // függőleges méretlánc (balra)
+    vT.forEach(y => { o += `<line x1="${X(bb.z0) - 3}" y1="${Y(y)}" x2="${xl - 6}" y2="${Y(y)}" stroke="${DC}" stroke-width=".8"/><line x1="${xl - sl}" y1="${Y(y) + sl}" x2="${xl + sl}" y2="${Y(y) - sl}" stroke="${DC}" stroke-width="1.6"/>`; });
+    o += `<line x1="${xl}" y1="${Y(vT[0])}" x2="${xl}" y2="${Y(vT[vT.length - 1])}" stroke="${DC}" stroke-width="1"/>`;
+    for (let i = 0; i + 1 < vT.length; i++) { const my = ((Y(vT[i]) + Y(vT[i + 1])) / 2).toFixed(1); o += `<text transform="translate(${xl - 5} ${my}) rotate(-90)" text-anchor="middle" font-size="11" font-weight="700" fill="${DC}">${fm(vT[i + 1] - vT[i])}</text>`; }
+    // semleges tengely szöge a z tengelyhez képest, ha ferde
+    if (R.na) {
+      const dz = C2, dy = -C1, L = Math.hypot(dz, dy);
+      if (L > eps) {
+        let ux = dz / L, uy = dy / L; if (ux < 0 || (Math.abs(ux) < eps && uy < 0)) { ux = -ux; uy = -uy; }
+        const th = Math.atan2(uy, ux), deg = Math.abs(th) * 180 / Math.PI;
+        if (deg > 0.05 && deg < 89.95) {
+          const k = C1 * C1 + C2 * C2, pz = -C0 * C1 / k, py = -C0 * C2 / k, Px = X(pz), Py = Y(py), r = 34, sw = th > 0 ? 1 : 0, mid = th / 2;
+          o += `<line x1="${Px - 8}" y1="${Py}" x2="${Px + r + 22}" y2="${Py}" stroke="${DC}" stroke-width="1" stroke-dasharray="3 3"/>`;
+          o += `<path d="M${(Px + r).toFixed(1)} ${Py.toFixed(1)}A${r} ${r} 0 0 ${sw} ${(Px + r * Math.cos(th)).toFixed(1)} ${(Py + r * Math.sin(th)).toFixed(1)}" fill="none" stroke="${DC}" stroke-width="1.6"/>`;
+          o += tx((Px + (r + 8) * Math.cos(mid)).toFixed(1), (Py + (r + 8) * Math.sin(mid) + 4).toFixed(1), `α = ${deg.toFixed(1)}°`, 'start', 12, DC, 1);
+        }
+      }
+    }
+  }
   if (big && R.isS) {
     [[R.pmax, '#b2182b', R.smax], [R.pmin, '#2166ac', R.smin]].forEach(([p, c, v]) => { o += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="#fff" stroke="${c}" stroke-width="2.2"/>` + tx(X(p[0]) + (p[0] >= 0 ? 9 : -9), Y(p[1]) + (p[1] >= 0 ? 16 : -8), v.toFixed(1), p[0] >= 0 ? 'start' : 'end', 11, c, 1); });
   }
@@ -4210,7 +4245,7 @@ function xsSvg(R, big, exp) {
     o += tx(24, 28, `${xL('Keresztmetszet', 'Cross-section')}  x = ${R.x.toFixed(2)} m  ·  ${xsMN()}`, 'start', 16, '#111', 1);
     o += tx(24, 524, `N = ${xF(F.N)} kN   V${d3 ? 'y' : ''} = ${xF(F.Vy)} kN   M${d3 ? 'z' : ''} = ${xF(F.Mz)} kNm` + (d3 ? `   Vz = ${xF(F.Vz || 0)} kN   My = ${xF(F.My || 0)} kNm   Mx = ${xF(F.Mx || 0)} kNm` : ''), 'start', 13);
     o += tx(24, 546, `σmax = ${R.smax.toFixed(2)}   σmin = ${R.smin.toFixed(2)}   τmax = ${R.tm.toFixed(2)}   σred,max = ${R.hm.toFixed(2)}  [MPa]`, 'start', 13);
-    o += tx(24, 568, xL('Szaggatott vonal: semleges tengely (σ = 0)', 'Dashed line: neutral axis (σ = 0)'), 'start', 11, '#555');
+    o += tx(24, 568, xL('Szaggatott vonal: semleges tengely (σ = 0)  ·  Méretek [mm]  ·  α: a semleges tengely szöge a z tengelyhez', 'Dashed line: neutral axis (σ = 0)  ·  Dimensions [mm]  ·  α: neutral axis angle to the z axis'), 'start', 11, '#555');
     if (Math.abs(F.Mx || 0) > 1e-9 && !g.tors) o += tx(24, 586, xL('A csavarásból adódó τ csak kör és cső szelvényre jelenik meg.', 'Torsional τ is shown for circular and tube sections only.'), 'start', 11, '#cc1100');
   }
   return o + '</svg>';
