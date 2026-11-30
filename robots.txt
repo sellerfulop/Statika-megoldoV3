@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sellerfulop.github.io/Statika-megoldoV3/sitemap.xml
