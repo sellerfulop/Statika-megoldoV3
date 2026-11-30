@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="description" content="Ingyenes statika megoldó: kényszerek és terhelések húzással, N, V, M igénybevételi ábrák, reakcióerők és maximális feszültségek 2D-ben és 3D-ben.">
+<meta name="description" content="2D és 3D gerendamodellező statikai megoldó reakcióerőkkel, N–V–M ábrákkal, lehajlással és közelítő keresztmetszeti feszültség-ellenőrzéssel.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%230033cc%27/%3E%3Cpath d=%27M4 16h24M16 16v9%27 stroke=%27white%27 stroke-width=%273%27/%3E%3C/svg%3E">
-<title>statika-megoldo3.02 – 2D / 3D Térbeli Tartó Igénybevételi &amp; Feszültségelemző</title>
+<title>Statika Megoldó 3.03 – 2D / 3D tartóanalízis</title>
 <style>
   :root {
     --bg: #ffffff;
@@ -515,13 +515,226 @@
     .palette > div { flex: 1 1 240px; }
     .results-panel { border-left: none; border-top: 2px solid var(--border); }
   }
+
+  /* ---- Keresztmetszeti feszültség ablak ---- */
+  #xsPanel .card { padding: 6px; cursor: zoom-in; }
+  #xsHead { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; font-family: var(--font-tech); font-size: 11px; margin-bottom: 3px; }
+  #xsMiniSvg svg { width: 100%; height: auto; display: block; }
+  .xs-hint { font-size: 10px; color: var(--muted); margin-top: 3px; line-height: 1.3; }
+  .xs-empty { font-size: 11px; color: var(--muted); padding: 22px 6px; text-align: center; }
+  .xs-b { font: 700 10px var(--font-tech); border: 1px solid var(--border); background: #fff; color: var(--text); padding: 1px 6px; cursor: pointer; }
+  .xs-b.on { background: var(--border); color: #fff; }
+  .xs-b.big { font-size: 12px; padding: 3px 9px; }
+  .xs-tag { border: 1px dashed var(--muted); padding: 0 5px; color: var(--muted); }
+  .xs-tag.pin { border: 1px solid var(--danger); color: var(--danger); }
+  .xs-tag a { cursor: pointer; font-weight: 700; }
+  .xs-modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; z-index: 2000; }
+  .xs-modal.open { display: flex; }
+  .xs-card { background: #fff; border: 2px solid var(--border); width: min(980px, 96vw); max-height: 94vh; display: flex; flex-direction: column; }
+  .xs-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 2px solid var(--border); font-family: var(--font-tech); font-weight: 700; font-size: 13px; }
+  .xs-bar .sp { flex: 1; }
+  #xsBig { overflow: auto; padding: 8px; }
+  #xsBig svg { width: 100%; height: auto; display: block; }
+  .xs-menu { display: none; position: absolute; right: 0; top: 100%; background: #fff; border: 1px solid var(--border); z-index: 5; min-width: 90px; }
+  .xs-menu.open { display: block; }
+  .xs-menu button { display: block; width: 100%; text-align: left; padding: 6px 10px; border: 0; background: #fff; font: 700 12px var(--font-tech); cursor: pointer; }
+  .xs-menu button:hover { background: var(--surface); }
+
+/* =====================================================================
+   3.03 – vizuális és ergonómiai finomhangolás
+   ===================================================================== */
+:root {
+  --bg: #f5f7fb;
+  --surface: #f8faff;
+  --border: #26364d;
+  --border-light: #dce3ed;
+  --accent: #2457c5;
+  --accent-hover: #1946a6;
+  --text: #172338;
+  --muted: #64748b;
+  --danger: #c43b42;
+  --ok: #18794e;
+  --font-tech: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+}
+body {
+  background: var(--bg);
+  color: var(--text);
+  height: 100dvh;
+  font-size: 13px;
+}
+header {
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--border-light);
+  background: rgba(255,255,255,.97);
+  box-shadow: 0 2px 12px rgba(27,45,75,.045);
+}
+.brand { align-items: center; gap: 12px; min-width: 0; }
+.brand h1 { font-size: 16px; letter-spacing: .025em; color: #172b4d; }
+.brand span { color: #718096; font-size: 10.5px; }
+.mode-switch, .lang-switch { border-radius: 9px; border-width: 1px; box-shadow: none; }
+.mode-btn { padding: 7px 13px; border-radius: 7px; }
+.btn {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 7px 11px;
+  background: #fff;
+  color: #24344d;
+}
+.btn:hover { background: #edf3ff; border-color: #9fb6e3; color: #153f95; }
+.btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+.btn-danger:hover { background: #fff1f1; border-color: #e4a4a8; color: #a61f2b; }
+.workspace {
+  grid-template-columns: minmax(238px, 278px) minmax(0, 1fr) minmax(310px, 360px);
+  background: #f4f7fb;
+  min-height: 0;
+}
+.palette, .results-panel {
+  background: #f7f9fc;
+  padding: 14px;
+  gap: 13px;
+}
+.palette { border-right: 1px solid var(--border-light); }
+.results-panel { border-left: 1px solid var(--border-light); }
+.panel-title {
+  color: #53647d;
+  font-size: 10.5px;
+  letter-spacing: .09em;
+  border-bottom: 1px solid #d5deea;
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+}
+.card {
+  border: 1px solid #dce3ed;
+  border-radius: 10px;
+  padding: 10px 11px;
+  box-shadow: 0 2px 8px rgba(31,51,82,.035);
+  gap: 8px;
+}
+.field-row { gap: 8px; min-height: 31px; }
+.field-row label { color: #43536b; font-size: 11.5px; }
+.field-row input, .field-row select, .pop-row input, .pop-row select {
+  min-height: 30px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  padding: 5px 7px;
+  color: #1d2b42;
+  background: #fff;
+}
+.field-row input:focus, .field-row select:focus, .pop-row input:focus, .pop-row select:focus {
+  outline: 2px solid rgba(36,87,197,.18);
+  border-color: #6f91d5;
+}
+.metric-grid { gap: 6px 10px; font-size: 11.5px; }
+.metric-label { color: #58677d; line-height: 1.35; }
+.metric-val { color: #172b4d; font-size: 12px; }
+.diag-box { border-radius: 7px; background: #f0f5ff; border-left-color: var(--accent); color: #34445c; }
+.diag-box.err { background: #fff1f1; border-left-color: var(--danger); color: #8d2930; }
+.toolbar-strip { background: #fff; border-bottom-color: #e1e7f0; padding: 7px 13px; }
+.symbol-dock {
+  background: #fff;
+  border-bottom: 1px solid #dce3ed;
+  box-shadow: 0 2px 6px rgba(31,51,82,.025);
+  gap: 10px;
+  padding: 8px 12px;
+}
+.drag-item {
+  width: 49px; height: 42px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(25,43,72,.06);
+  background: #fff;
+}
+.drag-item:hover, .drag-item:focus-visible {
+  background: #f0f5ff;
+  border-color: #87a5df;
+  box-shadow: 0 3px 8px rgba(36,87,197,.13);
+}
+.drag-item:active { cursor: grabbing; }
+.dock-sep { background: #e3e8f0; height: 28px; }
+.side-icon-btn {
+  width: 38px; height: 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(25,43,72,.06);
+  color: #43536b;
+}
+.side-icon-btn:hover { background: #edf3ff; color: #1649ad; border-color: #9fb6e3; transform: translateY(-1px); }
+.side-icon-btn.danger:hover { background: #fff1f1; color: #b52e36; border-color: #e5a9ac; }
+.svg-container {
+  padding: 12px;
+  background-color: #f7f9fc;
+  background-image: radial-gradient(#dce4ef .8px, transparent .8px);
+  background-size: 20px 20px;
+}
+#mainSvg {
+  max-width: 1080px;
+  border: 1px solid #d9e1ec;
+  border-radius: 10px;
+  box-shadow: 0 4px 18px rgba(31,51,82,.055);
+}
+.status-pill { border-radius: 999px; padding: 4px 10px; }
+.popover {
+  border: 1px solid #cbd5e1;
+  border-radius: 11px;
+  box-shadow: 0 12px 35px rgba(16,31,57,.2);
+  padding: 13px;
+}
+.popover-header { color: #23395d; }
+.subtle-footer { color: #8290a4; border-top-color: #dce3ed; }
+.subtle-footer a { color: #536b91; }
+.dropdown-menu { border: 1px solid #cbd5e1; border-radius: 9px; overflow: hidden; box-shadow: 0 8px 22px rgba(16,31,57,.13); }
+.dropdown-item { padding: 9px 12px; }
+.plane-bar { background: #f0f5ff; border-bottom-color: #d3def1; }
+.plane-btn { border: 1px solid #cbd5e1; border-radius: 7px; padding: 5px 10px; }
+.plane-btn.active { box-shadow: none; }
+.xs-card { border-radius: 12px; box-shadow: 0 15px 40px rgba(0,0,0,.2); overflow: hidden; }
+.xs-b { border-radius: 6px; }
+.model-note {
+  color: #64748b; font-size: 10.5px; line-height: 1.45;
+  border-top: 1px solid #e6ebf2; padding-top: 7px;
+}
+.stress-note {
+  color: #64748b; font-size: 10.5px; line-height: 1.4;
+  border-top: 1px solid #e6ebf2; padding-top: 7px;
+}
+input, select, textarea { user-select: text; }
+.drag-item:focus-visible, .xs-b:focus-visible, .plane-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 1180px) {
+  body { display: block; height: auto; overflow: auto; }
+  .workspace { display: grid; grid-template-columns: minmax(220px, .75fr) minmax(0, 1.5fr); overflow: visible; }
+  .palette { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; border-right: 0; border-bottom: 1px solid var(--border-light); }
+  .palette > div { flex: 1 1 230px; }
+  .canvas-area { grid-column: 1 / -1; min-height: 620px; overflow: visible; }
+  .results-panel { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--border-light); display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); align-content: start; }
+  .results-panel > div { min-width: 0; }
+  .svg-container { overflow-x: auto; overflow-y: visible; justify-content: flex-start; }
+  #mainSvg { min-width: 760px; }
+}
+@media (max-width: 680px) {
+  header { gap: 10px; padding: 10px 12px; }
+  .brand { width: 100%; justify-content: space-between; }
+  .brand h1 { font-size: 14px; }
+  .brand span { display: none; }
+  .header-controls { width: 100%; flex-wrap: wrap; gap: 6px; }
+  .workspace { display: flex; flex-direction: column; }
+  .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px,1fr)); padding: 11px; }
+  .canvas-area { min-height: 540px; }
+  .symbol-dock { justify-content: flex-start; overflow-x: auto; flex-wrap: nowrap; }
+  .drag-item { flex: 0 0 46px; }
+  .toolbar-strip { align-items: flex-start; }
+  .probe-bar { font-size: 10px; }
+  .results-panel { display: flex; padding: 11px; }
+  .xs-card { width: 96vw; }
+}
+
 </style>
 </head>
 <body>
 
 <header>
   <div class="brand">
-    <h1>STATIKA-MEGOLDO3.02 // IVF &amp; FESZÜLTSÉG</h1>
+    <h1>STATIKA-MEGOLDÓ 3.03 // TARTÓANALÍZIS</h1>
     <span id="subTitle">2D Síkbeli rúd (M · V · N · w)</span>
   </div>
 
@@ -533,7 +746,7 @@
   <div class="header-controls">
     <button class="btn" onclick="toggleHelp(true)" title="Használati útmutató">Súgó</button>
     <button class="btn" onclick="document.getElementById('fileLoader').click()" title="JSON modell betöltése">Import</button>
-    <input type="file" id="fileLoader" accept=".json" style="display:none" onchange="importJSON(event)">
+    <input type="file" id="fileLoader" accept=".json,application/json" style="display:none" onchange="importJSON(event)">
     <div class="dropdown-wrap" id="exportWrap">
       <button class="btn btn-primary" onclick="toggleExportMenu(event)" title="Exportálás">Export ▾</button>
       <div class="dropdown-menu" id="exportMenu">
@@ -561,15 +774,15 @@
         </div>
         <div class="field-row">
           <label for="youngMod">Rugalmassági mod. E [GPa]:</label>
-          <input type="number" id="youngMod" value="210" min="1" max="1000" step="5" onchange="clampInputAndRecalc(this, 1, 1000)">
+          <input type="number" id="youngMod" value="210" min="1" max="1000" step="5" onchange="pushUndo(); clampInputAndRecalc(this, 1, 1000)">
         </div>
         <div class="field-row">
           <label for="poissonNu">Poisson-tényező ν [-]:</label>
-          <input type="number" id="poissonNu" value="0.3" min="0.05" max="0.49" step="0.05" onchange="clampInputAndRecalc(this, 0.05, 0.49)">
+          <input type="number" id="poissonNu" value="0.3" min="-0.99" max="0.499" step="0.01" title="Izotrop anyagnál: −1 < ν < 0,5" onchange="pushUndo(); clampInputAndRecalc(this, -0.99, 0.499)">
         </div>
         <div class="field-row">
           <label for="yieldFy">Folyáshatár [MPa]:</label>
-          <input type="number" id="yieldFy" value="235" min="10" max="2000" step="5" onchange="clampInputAndRecalc(this, 10, 2000)">
+          <input type="number" id="yieldFy" value="235" min="10" max="2000" step="5" onchange="pushUndo(); clampInputAndRecalc(this, 10, 2000)">
         </div>
         <div class="field-row">
           <label for="snapStep">Mágneses rács [m]:</label>
@@ -588,7 +801,7 @@
       <div class="card">
         <div class="field-row">
           <label for="secType">Szelvény típusa:</label>
-          <select id="secType" style="width: 138px;" onchange="renderSectionInputs(); recalculate();">
+          <select id="secType" style="width: 138px;" onchange="pushUndo(); renderSectionInputs(); recalculate();">
             <option value="rect">Téglalap (b × h)</option>
             <option value="circle">Tömör kör (Ød)</option>
             <option value="tube">Cső (ØD / Ød)</option>
@@ -607,11 +820,22 @@
         <div class="metric-grid" style="border-top: 1px solid var(--border-light); padding-top: 5px;">
           <span class="metric-label">Terület (A):</span>
           <span class="metric-val" id="valA">-</span>
-          <span class="metric-label">I<sub>z</sub> / I<sub>y</sub>:</span>
+          <span class="metric-label" id="lblIx">I<sub>z</sub> [cm⁴]:</span>
           <span class="metric-val" id="valIx">-</span>
-          <span class="metric-label" id="lblSecMod">K<sub>z</sub> / K<sub>y</sub> / K<sub>t</sub>:</span>
+          <span class="metric-label" id="lblIt" title="Saint-Venant-féle csavarási állandó; nyitott vékonyfalú szelvényeknél közelítő érték.">Csavarási állandó I<sub>t</sub> [cm⁴]:</span>
+          <span class="metric-val" id="valIt">-</span>
+          <span class="metric-label" id="lblSecMod">W<sub>z</sub> / W<sub>t</sub> [cm³]:</span>
           <span class="metric-val" id="valWx">-</span>
         </div>
+      </div>
+    </div>
+
+    <div id="xsPanel">
+      <div class="panel-title" id="xsTitle">Keresztmetszet-feszültség</div>
+      <div class="card" onclick="xsOpen()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();xsOpen();}" role="button" tabindex="0" aria-label="Keresztmetszeti feszültség részletes nézete">
+        <div id="xsHead"></div>
+        <div id="xsMiniSvg"></div>
+        <div class="xs-hint" id="xsHint"></div>
       </div>
     </div>
 
@@ -625,7 +849,7 @@
   <main class="canvas-area">
     <div class="symbol-dock" id="symbolDock">
       <div class="dock-group">
-        <div class="drag-item" data-kind="pin" title="Csuklós támasz (Húzd a rúdra!)">
+        <div class="drag-item" data-kind="pin" title="Csuklós támasz (3D modell: Fx, Fy, Fz, Mx reakció)">
           <svg viewBox="0 0 40 34">
             <polygon points="20,6 10,23 30,23" fill="none" stroke="#111" stroke-width="2"/>
             <line x1="6" y1="23" x2="34" y2="23" stroke="#111" stroke-width="2"/>
@@ -636,7 +860,7 @@
           </svg>
         </div>
 
-        <div class="drag-item" data-kind="roller" title="Görgős támasz (Húzd a rúdra! Space = +90°)">
+        <div class="drag-item" data-kind="roller" title="Görgős támasz (2D: Space = +90°; 3D: x–y / x–z sík)">
           <svg viewBox="0 0 40 34">
             <polygon points="20,5 10,20 30,20" fill="none" stroke="#111" stroke-width="2"/>
             <line x1="7" y1="24" x2="33" y2="24" stroke="#111" stroke-width="2"/>
@@ -726,9 +950,10 @@
 
     <div class="plane-bar" id="planeBar">
       <div class="plane-btns">
-        <span style="font-family:var(--font-tech); font-weight:700; font-size:12px;">Munkasík (3D):</span>
+        <span style="font-family:var(--font-tech); font-weight:700; font-size:12px;">Munkasík / tengely (3D):</span>
         <button class="plane-btn" data-plane="xy" onclick="selectWorkPlane('xy', event)">x–y sík</button>
         <button class="plane-btn" data-plane="xz" onclick="selectWorkPlane('xz', event)">x–z sík</button>
+        <button class="plane-btn" data-plane="yz" onclick="selectWorkPlane('yz', event)" title="Az új koncentrált nyomaték Mx tengelyű lesz">Mx nyomaték</button>
         <button class="plane-btn" data-plane="all" onclick="selectWorkPlane(null, event)">Mind látszik</button>
       </div>
       <span class="plane-hint" id="planeHint">Nincs kiemelt sík (minden elem 100% látható)</span>
@@ -742,7 +967,7 @@
     </div>
 
     <div class="svg-container" id="dropZone">
-      <svg id="mainSvg" viewBox="0 0 920 850" preserveAspectRatio="xMidYMin meet"></svg>
+      <svg id="mainSvg" viewBox="0 0 1040 850" preserveAspectRatio="xMidYMin meet" role="img" aria-label="Tartómodell és igénybevételi ábrák"></svg>
     </div>
   </main>
 
@@ -764,7 +989,7 @@
     <div>
       <div class="panel-title">5. Maximális Feszültségek (σ, τ, σ<sub>red</sub>)</div>
       <div class="card">
-        <div class="metric-grid" id="stressGrid"></div>
+        <div class="metric-grid" id="stressGrid"></div><div class="stress-note">A globális σ és τ eredmények konzervatív burkolóértékek: a különböző komponensek abszolút maximumait összegezik, ezért nem feltétlenül egyetlen pont tényleges feszültségállapotát adják.</div>
       </div>
     </div>
 
@@ -779,7 +1004,7 @@
       <div class="panel-title">7. Reakciók &amp; Statikai Ellenőrzés</div>
       <div class="card">
         <div id="diagBox" class="diag-box">Ellenőrzés...</div>
-        <div id="reactionsBox" style="font-family: var(--font-tech); font-size: 12.5px; line-height: 1.5;"></div>
+        <div id="reactionsBox" style="font-family: var(--font-tech); font-size: 12.5px; line-height: 1.5;"></div><div class="model-note">Modell: lineárisan rugalmas, prizmatikus Euler–Bernoulli-gerenda, kis alakváltozásokkal. A nyírási alakváltozás, stabilitáskihajlás, vetemedés, lokális hatások és a keresztmetszet nyírási középpontjának excentricitása nincs figyelembe véve. Az eredmény mérnöki előzetes ellenőrzés, nem szabvány szerinti méretezési igazolás.</div>
       </div>
     </div>
   </aside>
@@ -787,17 +1012,17 @@
 
 <div id="dragPreview"></div>
 
-<div id="helpBox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;align-items:center;justify-content:center;" onclick="if(event.target===this)toggleHelp(false)">
+<div id="helpBox" role="dialog" aria-modal="true" aria-labelledby="helpTitle" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:300;align-items:center;justify-content:center;" onclick="if(event.target===this)toggleHelp(false)">
   <div style="background:#fff;border:2px solid #111;box-shadow:5px 5px 0 #111;max-width:560px;width:92vw;max-height:88vh;overflow:auto;padding:16px 18px;font-size:13.5px;line-height:1.5;">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b style="font-size:16px;">Így használd – 5 lépés</b><button class="popover-close" onclick="toggleHelp(false)">×</button></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><b id="helpTitle" style="font-size:16px;">Így használd – 5 lépés</b><button class="popover-close" onclick="toggleHelp(false)">×</button></div>
     <ol style="padding-left:20px;display:flex;flex-direction:column;gap:6px;">
       <li><b>Húzd rá a rúdra</b> a felső sávból a támaszokat (csukló, görgő, befogás) és a terheléseket. Az elem „odatapad” a rúd végéhez, a többi elemhez és a rácshoz.</li>
-      <li><b>Húzás közben Space:</b> erő és görgős támasz 90°-ot fordul; nyomatéknál és megoszló terheknél előjelet/irányt vált (+/−). <b>Esc</b> = mégse.</li>
-      <li><b>2D-ben pontosan 3 kényszer</b> kell (pl. csukló + görgő, vagy egy befogás). 3D-ben 6 kényszer szükséges.</li>
+      <li><b>Húzás közben Space:</b> 2D-ben az erő és a görgő 90°-kal fordul; 3D-ben a görgő síkját az elem beállításainál válaszd ki. A nyomaték és az egyenletes teher előjele, a lineáris teher iránya változtatható. <b>Esc</b> = mégse.</li>
+      <li><b>2D-ben 3, 3D-ben 6 független reakciókomponens</b> szükséges. 3D-ben a csuklós támaszmodell Fx, Fy, Fz és Mx reakciót vesz fel; az x–y síkú görgő y, az x–z síkú görgő z irányú elmozdulást akadályoz. A befogás 6 komponenst vesz fel.</li>
       <li><b>Kattints egy elemre</b> a nagyság (lineáris tehernél p₁ és p₂), szög, pozíció és szín beállításához; húzással mozgathatod, <b>Delete</b> törli, <b>Ctrl+Z / Ctrl+Y</b> visszavon / ismétel. A nyilak (←/→) finoman léptetik a kijelölt elemet.</li>
-      <li><b>Vidd a kurzort a függvényábrák fölé</b>: a metszősík leolvassa N, V, M és w értékét. Bal oldalt adhatod meg a rúd és a keresztmetszet méreteit.</li>
+      <li><b>Vidd a kurzort a függvényábrák fölé</b>: a metszősík leolvassa az igénybevételeket és az elmozdulást. 3D-ben külön látható a két keresztirányú lehajlás; a koncentrált nyomaték beállításainál választható az M<sub>x</sub> csavarónyomaték.</li>
     </ol>
-    <div style="margin-top:10px;font-size:12px;color:#555;">Előjelszabály (tankönyvi): N húzás +, V balról felfelé +, M a húzott oldalra rajzolva, w felfelé +. Egység: kN, m, kNm, mm, MPa.</div>
+    <div style="margin-top:10px;font-size:12px;color:#555;">Előjelszabály (tankönyvi): N húzás +, V balról felfelé +, M a húzott oldalra rajzolva, w felfelé +. Egység: kN, m, kNm, mm, MPa. A feszültség-összegzés közelítő, konzervatív burkolóérték.</div>
     <div style="text-align:right;margin-top:10px;"><button class="btn btn-primary" onclick="toggleHelp(false)">Értem, kezdjük</button></div>
   </div>
 </div>
@@ -813,6 +1038,18 @@
     <button class="btn" id="btnPopRot" onclick="rotateSelected90()" title="90°-os forgatás">+90°</button>
     <button class="btn btn-danger" onclick="deleteSelectedItem()">Törlés</button>
     <button class="btn btn-primary" onclick="closePopover()">Kész</button>
+  </div>
+</div>
+
+<div class="xs-modal" id="xsModal" onclick="if(event.target===this)xsClose()">
+  <div class="xs-card">
+    <div class="xs-bar">
+      <span id="xsMT"></span><span id="xsMB"></span><span class="sp"></span>
+      <span style="position:relative"><button class="xs-b big" id="xsExB" onclick="xsMenu(event)"></button>
+        <div class="xs-menu" id="xsMenu"><button onclick="xsExp('svg')">SVG</button><button onclick="xsExp('jpg')">JPG</button></div></span>
+      <button class="xs-b big" onclick="xsClose()">✕</button>
+    </div>
+    <div id="xsBig"></div>
   </div>
 </div>
 
@@ -862,37 +1099,69 @@ function updateUndoRedoButtons() {
   if (rBtn) rBtn.disabled = redoStack.length === 0;
 }
 
+function captureModelSnapshot() {
+  return {
+    items: JSON.parse(JSON.stringify(state.items)),
+    L: state.L,
+    section: JSON.parse(JSON.stringify(state.section)),
+    E: document.getElementById('youngMod').value,
+    nu: document.getElementById('poissonNu').value,
+    fy: document.getElementById('yieldFy').value,
+    viewMode: state.viewMode,
+    activePlane: state.activePlane,
+    colorCursor
+  };
+}
+let lastCommittedSnapshot = null;
 function pushUndo() {
-  const snap = JSON.stringify({ items: state.items, L: state.L });
+  const snap = JSON.stringify(lastCommittedSnapshot || captureModelSnapshot());
   if (undoStack.length && undoStack[undoStack.length - 1] === snap) return;
   undoStack.push(snap);
   if (undoStack.length > 60) undoStack.shift();
   redoStack.length = 0;
   updateUndoRedoButtons();
 }
-
-function undo() {
-  if (!undoStack.length) return;
-  redoStack.push(JSON.stringify({ items: state.items, L: state.L }));
-  const o = JSON.parse(undoStack.pop());
-  state.items = o.items;
-  state.L = o.L;
-  document.getElementById('beamLen').value = o.L;
+function applyModelSnapshot(o) {
+  state.items = JSON.parse(JSON.stringify(o.items || []));
+  state.L = Math.max(0.5, Math.min(50, Number(o.L) || 6));
+  state.section = { ...state.section, ...(o.section || {}) };
+  document.getElementById('beamLen').value = state.L;
+  document.getElementById('youngMod').value = o.E ?? 210;
+  document.getElementById('poissonNu').value = o.nu ?? 0.3;
+  document.getElementById('yieldFy').value = o.fy ?? 235;
+  document.getElementById('secType').value = state.section.type;
+  sanitizeSection(state.section);
+  renderSectionInputs();
   state.selectedId = null;
-  updateUndoRedoButtons();
+  state.probeX = null;
+  state.viewMode = o.viewMode === '3d' ? '3d' : '2d';
+  state.activePlane = state.viewMode === '3d' && ['xy','xz','yz'].includes(o.activePlane) ? o.activePlane : null;
+  colorCursor = Number.isFinite(Number(o.colorCursor)) ? Math.max(0, Math.floor(Number(o.colorCursor))) : state.items.filter(i => ['force','moment','dist','lin_dist'].includes(i.kind)).length;
+  document.getElementById('btnMode2D').classList.toggle('active', state.viewMode === '2d');
+  document.getElementById('btnMode3D').classList.toggle('active', state.viewMode === '3d');
+  document.getElementById('btnMode2D').setAttribute('aria-pressed', String(state.viewMode === '2d'));
+  document.getElementById('btnMode3D').setAttribute('aria-pressed', String(state.viewMode === '3d'));
+  document.getElementById('planeBar').classList.toggle('visible', state.viewMode === '3d');
+  document.getElementById('subTitle').textContent = state.viewMode === '2d'
+    ? '2D Síkbeli rúd (M · V · N · w)'
+    : '3D Térbeli rúd (Mz · My · Mx · Vy · Vz · N · wy · wz)';
+  if (state.viewMode === '2d') state.activePlane = null;
+  updatePlaneButtonsUI();
   closePopover();
 }
-
+function undo() {
+  if (!undoStack.length) return;
+  redoStack.push(JSON.stringify(captureModelSnapshot()));
+  const o = JSON.parse(undoStack.pop());
+  applyModelSnapshot(o);
+  updateUndoRedoButtons();
+}
 function redo() {
   if (!redoStack.length) return;
-  undoStack.push(JSON.stringify({ items: state.items, L: state.L }));
+  undoStack.push(JSON.stringify(captureModelSnapshot()));
   const o = JSON.parse(redoStack.pop());
-  state.items = o.items;
-  state.L = o.L;
-  document.getElementById('beamLen').value = o.L;
-  state.selectedId = null;
+  applyModelSnapshot(o);
   updateUndoRedoButtons();
-  closePopover();
 }
 
 let _raf = 0;
@@ -953,7 +1222,7 @@ function exportJPG() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(url);
-    canvas.toBlob((blob) => downloadBlob(blob, 'statika-megoldo3.02_abrak.jpg'), 'image/jpeg', 0.94);
+    canvas.toBlob((blob) => { if (blob) downloadBlob(blob, 'statika-megoldo3.03_abrak.jpg'); else alert(LANG === 'en' ? 'Image export failed.' : 'A kép exportálása nem sikerült.'); }, 'image/jpeg', 0.94);
   };
   img.onerror = () => {
     URL.revokeObjectURL(url);
@@ -979,7 +1248,7 @@ function nextLoadColor() {
 
 const state = {
   viewMode: '2d',       // '2d' | '3d'
-  activePlane: null,    // null | 'xy' | 'xz'
+  activePlane: null,    // null | 'xy' | 'xz' | 'yz' (Mx torque selector)
   L: 6.0,
   probeX: null,
   items: [],
@@ -1000,7 +1269,7 @@ const state = {
 let nextId = 1;
 let lastRenderCtx = null;
 
-const SVG_W = 920;
+const SVG_W = 1040;
 const BEAM_X0 = 115;
 const BEAM_X1 = 805;
 const BEAM_W = BEAM_X1 - BEAM_X0;
@@ -1017,8 +1286,11 @@ function project3D(x, yOff = 0, zOff = 0) {
   return { x: isoX, y: isoY };
 }
 
+function safeHexColor(value, fallback = '#2457c5') {
+  return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : fallback;
+}
 function hexToRgba(hex, alpha) {
-  const clean = hex.replace('#', '');
+  const clean = safeHexColor(hex).slice(1);
   const r = parseInt(clean.substring(0, 2), 16) || 0;
   const g = parseInt(clean.substring(2, 4), 16) || 51;
   const b = parseInt(clean.substring(4, 6), 16) || 204;
@@ -1037,6 +1309,10 @@ function normalizeSpanLoad(it) {
       it.val2 = tmpV;
     }
   }
+  if (it.x2 - it.x < 0.01) {
+    if (it.x <= state.L - 0.01) it.x2 = Math.min(state.L, it.x + 0.01);
+    else { it.x = Math.max(0, state.L - 0.01); it.x2 = state.L; }
+  }
 }
 
 function clampInputAndRecalc(el, minVal, maxVal) {
@@ -1054,11 +1330,13 @@ function setViewMode(mode) {
   state.viewMode = mode;
   document.getElementById('btnMode2D').classList.toggle('active', mode === '2d');
   document.getElementById('btnMode3D').classList.toggle('active', mode === '3d');
+  document.getElementById('btnMode2D').setAttribute('aria-pressed', String(mode === '2d'));
+  document.getElementById('btnMode3D').setAttribute('aria-pressed', String(mode === '3d'));
   document.getElementById('planeBar').classList.toggle('visible', mode === '3d');
   if (mode === '3d') trackUse('3d-nezet');
   document.getElementById('subTitle').textContent = mode === '2d'
     ? '2D Síkbeli rúd (M · V · N · w)'
-    : '3D Térbeli rúd (Mz · My · Mx · Vy · Vz · N)';
+    : '3D Térbeli rúd (Mz · My · Mx · Vy · Vz · N · wy · wz)';
 
   if (mode === '2d') state.activePlane = null;
   updatePlaneButtonsUI();
@@ -1079,7 +1357,9 @@ function selectWorkPlane(plane, ev) {
 function updatePlaneButtonsUI() {
   const target = state.activePlane === null ? 'all' : state.activePlane;
   document.querySelectorAll('.plane-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-plane') === target);
+    const active = btn.getAttribute('data-plane') === target;
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-pressed', String(active));
   });
   const hint = document.getElementById('planeHint');
   if (!state.activePlane) {
@@ -1087,7 +1367,8 @@ function updatePlaneButtonsUI() {
   } else {
     const names = {
       xy: 'Aktív: x–y sík (többi sík elhalványítva · kattints mellé a visszaállításhoz)',
-      xz: 'Aktív: x–z sík (többi sík elhalványítva · kattints mellé a visszaállításhoz)'
+      xz: 'Aktív: x–z sík (többi sík elhalványítva · kattints mellé a visszaállításhoz)',
+      yz: 'Mx csavarónyomaték kiválasztva (csak a nyomatékterhelés tengelyére hat)'
     };
     hint.textContent = names[state.activePlane] || '';
   }
@@ -1136,13 +1417,44 @@ function snapPosition(rawX, excludeId = null) {
 // ============================================================================
 // KERESZTMETSZETI JELLEMZŐK
 // ============================================================================
+function sanitizeSection(section = state.section) {
+  const num = (key, fallback, min, max = 1000) => {
+    const v = Number(section[key]);
+    section[key] = Number.isFinite(v) ? Math.max(min, Math.min(max, v)) : fallback;
+  };
+  const type = ['rect','circle','tube','rhs','u_channel','i_beam'].includes(section.type) ? section.type : 'rect';
+  section.type = type;
+  if (type === 'rect') { num('b',100,1); num('h',200,1); }
+  if (type === 'circle') num('d',120,1);
+  if (type === 'tube') {
+    num('D',140,2); num('d_in',100,0,1000);
+    section.d_in = Math.min(section.d_in, section.D - 0.1);
+  }
+  if (type === 'rhs' || type === 'u_channel') {
+    num('b',100, type === 'rhs' ? 4 : 4);
+    num('h',200, type === 'rhs' ? 4 : 6);
+    num('t',6,0.5);
+    const maxT = type === 'rhs'
+      ? Math.min(section.b, section.h) / 2 - 0.1
+      : Math.min(section.b - 0.5, section.h / 2 - 0.5);
+    section.t = Math.max(0.5, Math.min(section.t, maxT));
+    if (type === 'u_channel' && !['right','left','up','down'].includes(section.uDir)) section.uDir = 'right';
+  }
+  if (type === 'i_beam') {
+    num('b',100,5); num('h',200,10); num('tw',8,1); num('tf',12,1);
+    section.tw = Math.min(section.tw, section.b);
+    section.tf = Math.min(section.tf, section.h / 2 - 0.5);
+  }
+  return section;
+}
+
 function secSet(key, el) {
-  let v = parseFloat(el.value);
-  const mn = parseFloat(el.min);
-  if (!isFinite(v)) v = state.section[key];
-  if (isFinite(mn) && v < mn) v = mn;
+  const v = parseFloat(el.value);
+  if (!Number.isFinite(v)) { el.value = state.section[key]; return; }
+  pushUndo();
   state.section[key] = v;
-  el.value = v;
+  sanitizeSection(state.section);
+  renderSectionInputs();
   recalculate();
 }
 
@@ -1179,7 +1491,7 @@ function renderSectionInputs() {
       <div class="field-row"><label>Külső magasság h [mm]:</label><input type="number" value="${state.section.h}" min="6" onchange="secSet('h', this)"></div>
       <div class="field-row"><label>Falvastagság t [mm]:</label><input type="number" value="${state.section.t}" min="0.5" step="0.5" onchange="secSet('t', this)"></div>
       <div class="field-row"><label>Nyitás iránya:</label>
-        <select style="width:96px;" onchange="state.section.uDir=this.value; recalculate();">
+        <select style="width:96px;" onchange="pushUndo(); state.section.uDir=this.value; recalculate();">
           <option value="right" ${uDir === 'right' ? 'selected' : ''}>Jobbra (C / [)</option>
           <option value="left" ${uDir === 'left' ? 'selected' : ''}>Balra (])</option>
           <option value="up" ${uDir === 'up' ? 'selected' : ''}>Felfelé (U)</option>
@@ -1199,7 +1511,7 @@ function renderSectionInputs() {
 }
 
 function getSectionProps() {
-  const s = state.section;
+  const s = sanitizeSection(state.section);
   let A = 0, Iz = 0, Iy = 0, Wz = 0, Wy = 0, Wt = 0, It = 0, tauFactorY = 1.5, tauFactorZ = 1.5;
   let extra = {};
 
@@ -1349,7 +1661,7 @@ function drawSectionPreview(extra = {}) {
   if (s.type === 'rect') {
     const b = extra.b || s.b, h = extra.h || s.h;
     const ratio = Math.min(54 / h, 76 / b);
-    const w = Math.max(14, b * ratio), hh = Math.max(14, h * ratio);
+    const w = Math.max(2, b * ratio), hh = Math.max(2, h * ratio);
     const x0 = cx - w / 2, y0 = cy - hh / 2;
     content += `<rect x="${x0}" y="${y0}" width="${w}" height="${hh}" fill="rgba(0,51,204,0.12)" stroke="#111" stroke-width="2"/>`;
     content += drawDimH(x0, x0 + w, y0 - 7, 'b');
@@ -1361,15 +1673,15 @@ function drawSectionPreview(extra = {}) {
   } else if (s.type === 'tube') {
     const D = extra.D || s.D, d = extra.d ?? s.d_in;
     const rOut = 28;
-    const rIn = Math.max(3, Math.min(rOut - 2, rOut * (d / Math.max(1, D))));
-    content += `<circle cx="${cx}" cy="${cy}" r="${rOut}" fill="rgba(0,51,204,0.12)" stroke="#111" stroke-width="2"/>
-                <circle cx="${cx}" cy="${cy}" r="${rIn}" fill="#fff" stroke="#111" stroke-width="2"/>`;
+    const rIn = d > 0 ? Math.max(0.5, Math.min(rOut - 2, rOut * (d / Math.max(1, D)))) : 0;
+    content += `<circle cx="${cx}" cy="${cy}" r="${rOut}" fill="rgba(0,51,204,0.12)" stroke="#111" stroke-width="2"/>`;
+    if (rIn > 0) content += `<circle cx="${cx}" cy="${cy}" r="${rIn}" fill="#fff" stroke="#111" stroke-width="2"/>`;
     content += drawDimH(cx - rOut, cx + rOut, cy - rOut - 7, 'ØD');
     content += drawDimH(cx - rIn, cx + rIn, cy + rOut + 8, 'Ød', false);
   } else if (s.type === 'rhs') {
     const b = extra.b || s.b, h = extra.h || s.h, t = extra.t || s.t;
     const ratio = Math.min(54 / h, 74 / b);
-    const w = Math.max(20, b * ratio), hh = Math.max(20, h * ratio);
+    const w = Math.max(2, b * ratio), hh = Math.max(2, h * ratio);
     const tPx = Math.max(3, Math.min(Math.min(w, hh) / 2 - 2, t * ratio));
     const x0 = cx - w / 2, y0 = cy - hh / 2;
     content += `<rect x="${x0}" y="${y0}" width="${w}" height="${hh}" fill="rgba(0,51,204,0.14)" stroke="#111" stroke-width="2"/>
@@ -1436,7 +1748,8 @@ function drawSectionPreview(extra = {}) {
 // TERHELÉSI VEKTOROK FELBONTÁSA
 // ============================================================================
 function getLoadComponents(ld) {
-  const plane = state.viewMode === '2d' ? 'xy' : (ld.plane || 'xy');
+  let plane = state.viewMode === '2d' ? 'xy' : (ld.plane || 'xy');
+  if (ld.kind !== 'moment' && plane === 'yz') plane = 'xy';
   const rad = ((ld.angle || 0) * Math.PI) / 180;
   let fx = 0, fy = 0, fz = 0;
   let mx = 0, my = 0, mz = 0;
@@ -1452,6 +1765,7 @@ function getLoadComponents(ld) {
     }
   } else if (ld.kind === 'moment') {
     if (plane === 'xz') my = ld.val;
+    else if (plane === 'yz') mx = ld.val;
     else mz = ld.val;
   } else if (ld.kind === 'dist') {
     if (plane === 'xy') { fy = ld.val; fy2 = ld.val; }
@@ -1469,18 +1783,21 @@ function getLoadComponents(ld) {
 // 2D / 3D STATIKAI EGYENSÚLY MEGOLDÓ
 // ============================================================================
 function solveLinearSystem(A, B) {
-  const n = B.length;
-  const M = A.map((row, i) => [...row, B[i]]);
-  for (let i = 0; i < n; i++) {
-    let maxRow = i;
-    for (let k = i + 1; k < n; k++) {
-      if (Math.abs(M[k][i]) > Math.abs(M[maxRow][i])) maxRow = k;
-    }
-    [M[i], M[maxRow]] = [M[maxRow], M[i]];
-    if (Math.abs(M[i][i]) < 1e-8) return null;
-    for (let k = i + 1; k < n; k++) {
-      const f = M[k][i] / M[i][i];
-      for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j];
+  const n = Array.isArray(B) ? B.length : 0;
+  if (!n || !Array.isArray(A) || A.length !== n || A.some(r => !Array.isArray(r) || r.length !== n)) return null;
+  const scales = A.map(row => Math.max(...row.map(v => Math.abs(Number(v) || 0))));
+  if (scales.some(v => !Number.isFinite(v) || v < 1e-14)) return null;
+  const M = A.map((row, i) => [...row.map(v => Number(v) / scales[i]), Number(B[i]) / scales[i]]);
+  if (M.some(row => row.some(v => !Number.isFinite(v)))) return null;
+  for (let k = 0; k < n; k++) {
+    let pivotRow = k;
+    for (let r = k + 1; r < n; r++) if (Math.abs(M[r][k]) > Math.abs(M[pivotRow][k])) pivotRow = r;
+    if (Math.abs(M[pivotRow][k]) < 1e-11) return null;
+    if (pivotRow !== k) [M[k], M[pivotRow]] = [M[pivotRow], M[k]];
+    for (let r = k + 1; r < n; r++) {
+      const f = M[r][k] / M[k][k];
+      M[r][k] = 0;
+      for (let c = k + 1; c <= n; c++) M[r][c] -= f * M[k][c];
     }
   }
   const x = new Array(n).fill(0);
@@ -1488,8 +1805,18 @@ function solveLinearSystem(A, B) {
     let sum = M[i][n];
     for (let j = i + 1; j < n; j++) sum -= M[i][j] * x[j];
     x[i] = sum / M[i][i];
+    if (!Number.isFinite(x[i])) return null;
+  }
+  // Reject numerically unstable solutions rather than presenting plausible-looking values.
+  for (let i = 0; i < n; i++) {
+    const lhs = A[i].reduce((acc, a, j) => acc + a * x[j], 0);
+    const tol = 1e-8 * Math.max(1, Math.abs(B[i]), ...A[i].map((a,j) => Math.abs(a*x[j])));
+    if (Math.abs(lhs - B[i]) > tol) return null;
   }
   return x;
+}
+function maxEquilibriumResidual(A, x, B) {
+  return Math.max(0, ...A.map((row, i) => Math.abs(row.reduce((v, a, j) => v + a*x[j], 0) - B[i])));
 }
 
 function solveStatics() {
@@ -1545,9 +1872,11 @@ function solveStatics() {
 
     if (unknowns.length !== 3) {
       statusEl.className = 'status-pill status-warn';
-      statusEl.textContent = `2D DoF: ${unknowns.length}/3`;
+      statusEl.textContent = LANG === 'en' ? `2D reaction components: ${unknowns.length}/3` : `2D reakciókomponens: ${unknowns.length}/3`;
       diagBox.className = 'diag-box err';
-      diagBox.textContent = `2D módban pontosan 3 független támaszkényszer kell (jelenleg: ${unknowns.length}). ${unknowns.length < 3 ? 'Tégy fel még támaszt: pl. csukló + görgő, vagy egy befogás.' : 'Túl sok kényszer (statikailag határozatlan): vegyél el egyet.'}`;
+      diagBox.textContent = LANG === 'en'
+        ? `2D mode requires 3 independent reaction components (currently: ${unknowns.length}). ${unknowns.length < 3 ? 'Add supports, e.g. a pin + roller or one fixed support.' : 'Too many constraints (statically indeterminate): remove one.'}`
+        : `2D módban 3 független reakciókomponens szükséges (jelenleg: ${unknowns.length}). ${unknowns.length < 3 ? 'Tégy fel még támaszt: pl. csukló + görgő, vagy egy befogás.' : 'Túl sok kényszer (statikailag határozatlan): vegyél el egyet.'}`;
       return { valid: false, reactions: [], loads, supports };
     }
 
@@ -1559,9 +1888,9 @@ function solveStatics() {
     const sol = solveLinearSystem(A, [-extFx, -extFy, -extM0]);
     if (!sol) {
       statusEl.className = 'status-pill status-err';
-      statusEl.textContent = '2D Elfajult (det=0)';
+      statusEl.textContent = LANG === 'en' ? '2D degenerate (det=0)' : '2D Elfajult (det=0)';
       diagBox.className = 'diag-box err';
-      diagBox.textContent = 'A kényszermátrix szinguláris.';
+      diagBox.textContent = LANG === 'en' ? 'The constraint matrix is singular.' : 'A kényszermátrix szinguláris.';
       return { valid: false, reactions: [], loads, supports };
     }
 
@@ -1575,9 +1904,12 @@ function solveStatics() {
     });
 
     statusEl.className = 'status-pill status-ok';
-    statusEl.textContent = '2D DoF: 3/3 (OK)';
+    statusEl.textContent = '2D egyensúly OK';
     diagBox.className = 'diag-box';
-    diagBox.innerHTML = '<b>2D Egyensúly OK:</b> ΣFx=0, ΣFy=0, ΣMz=0 teljesül.';
+    const residual = maxEquilibriumResidual(A, sol, [-extFx, -extFy, -extM0]);
+    diagBox.innerHTML = LANG === 'en'
+      ? `<b>2D equilibrium satisfied.</b><br>ΣF<sub>x</sub>, ΣF<sub>y</sub>, ΣM<sub>z</sub> residual: ${residual.toExponential(2)} (mixed kN / kNm system).`
+      : `<b>2D egyensúly rendben.</b><br>ΣF<sub>x</sub>, ΣF<sub>y</sub>, ΣM<sub>z</sub> maradék: ${residual.toExponential(2)} (kN / kNm vegyes egyenletrendszer).`;
     return { valid: true, reactions, loads, supports, supNames };
   }
 
@@ -1635,9 +1967,11 @@ function solveStatics() {
 
   if (unknowns.length !== 6) {
     statusEl.className = 'status-pill status-warn';
-    statusEl.textContent = `3D DoF: ${unknowns.length}/6`;
+    statusEl.textContent = LANG === 'en' ? `3D reaction components: ${unknowns.length}/6` : `3D reakciókomponens: ${unknowns.length}/6`;
     diagBox.className = 'diag-box err';
-    diagBox.textContent = `3D módban 6 független térbeli támaszkényszer szükséges (pl. 1 befogás = 6, vagy 1 csukló + 2 görgő = 6). Jelenleg: ${unknowns.length}.`;
+    diagBox.textContent = LANG === 'en'
+      ? `3D mode requires 6 independent reaction components (e.g. one fixed support = 6, or one pin + two rollers = 6). Currently: ${unknowns.length}.`
+      : `3D módban 6 független reakciókomponens szükséges (pl. 1 befogás = 6, vagy 1 csukló + 2 görgő = 6). Jelenleg: ${unknowns.length}.`;
     return { valid: false, reactions: [], loads, supports };
   }
 
@@ -1656,9 +1990,9 @@ function solveStatics() {
 
   if (!sol) {
     statusEl.className = 'status-pill status-err';
-    statusEl.textContent = '3D Elfajult (det=0)';
+    statusEl.textContent = LANG === 'en' ? '3D degenerate (det=0)' : '3D Elfajult (det=0)';
     diagBox.className = 'diag-box err';
-    diagBox.textContent = 'A térbeli kényszerek nem akadályozzák meg az összes térbeli elmozdulást/elfordulást.';
+    diagBox.textContent = LANG === 'en' ? 'The spatial constraints do not prevent all translations and rotations.' : 'A térbeli kényszerek nem akadályozzák meg az összes térbeli elmozdulást/elfordulást.';
     return { valid: false, reactions: [], loads, supports };
   }
 
@@ -1671,9 +2005,12 @@ function solveStatics() {
   });
 
   statusEl.className = 'status-pill status-ok';
-  statusEl.textContent = '3D DoF: 6/6 (OK)';
+  statusEl.textContent = '3D egyensúly OK';
   diagBox.className = 'diag-box';
-  diagBox.innerHTML = '<b>3D Egyensúly OK:</b> ΣF<sub>x,y,z</sub>=0 és ΣM<sub>x,y,z</sub>=0 teljesül.';
+  const residual = maxEquilibriumResidual(A, sol, B);
+  diagBox.innerHTML = LANG === 'en'
+    ? `<b>3D equilibrium satisfied.</b><br>ΣF<sub>x,y,z</sub> and ΣM<sub>x,y,z</sub> residual: ${residual.toExponential(2)} (mixed kN / kNm system).`
+    : `<b>3D egyensúly rendben.</b><br>ΣF<sub>x,y,z</sub> és ΣM<sub>x,y,z</sub> maradék: ${residual.toExponential(2)} (kN / kNm vegyes egyenletrendszer).`;
   return { valid: true, reactions, loads, supports, supNames };
 }
 
@@ -1759,122 +2096,146 @@ function evaluateInternalForces(x, sys, side = 0) {
 }
 
 // Egzakt szakaszonkénti ötödfokú rugalmas szál integrálás: w'' = +Mz / EIz (felfelé +, lefelé -)
-function computeDeflection2D(sys, sortedKeys, EIz_kNm2) {
+function integrateBendingField(sys, sortedKeys, EI_kNm2, momentKey, shearKey, momentSign = 1) {
   const segs = [];
-  if (!sys.valid || EIz_kNm2 <= 1e-9) {
-    return { pts: [{ x: 0, w: 0 }, { x: state.L, w: 0 }], segs, maxW: 0, maxWx: 0, C1: 0, C2: 0, evalW_mm: () => 0 };
-  }
-
-  let th0 = 0, w0End = 0;
+  if (!sys.valid || !(EI_kNm2 > 1e-12)) return { segs, EI: EI_kNm2, C1: 0, C2: 0, maxW: 0, maxWx: 0, pts: [], evalW0: () => 0, evalTh0: () => 0, evalW_mm: () => 0 };
+  let theta = 0, w = 0;
   for (let i = 0; i < sortedKeys.length - 1; i++) {
-    const a = sortedKeys[i], b = sortedKeys[i + 1];
-    const h = b - a;
-    if (h < 1e-6) continue;
+    const a = sortedKeys[i], b = sortedKeys[i + 1], h = b - a;
+    if (h < 1e-7) continue;
     const fA = evaluateInternalForces(a, sys, +1);
     const fM = evaluateInternalForces(0.5 * (a + b), sys, 0);
     const fB = evaluateInternalForces(b, sys, -1);
-
-    const vy0 = fA.Vy;
-    const vy1 = (-3 * fA.Vy + 4 * fM.Vy - fB.Vy) / h;
-    const vy2 = (2 * fA.Vy - 4 * fM.Vy + 2 * fB.Vy) / (h * h);
-    const mz = [fA.Mz, vy0, 0.5 * vy1, vy2 / 3];
-
-    segs.push({ a, b, h, mz, thStart0: th0, wStart0: w0End });
-    const kI = 1 / EIz_kNm2;
-    w0End += th0 * h + kI * (mz[0] * h * h / 2 + mz[1] * Math.pow(h, 3) / 6 + mz[2] * Math.pow(h, 4) / 12 + mz[3] * Math.pow(h, 5) / 20);
-    th0 += kI * (mz[0] * h + mz[1] * h * h / 2 + mz[2] * Math.pow(h, 3) / 3 + mz[3] * Math.pow(h, 4) / 4);
+    const v0 = momentSign * fA[shearKey];
+    const v1 = momentSign * (-3 * fA[shearKey] + 4 * fM[shearKey] - fB[shearKey]) / h;
+    const v2 = momentSign * (2 * fA[shearKey] - 4 * fM[shearKey] + 2 * fB[shearKey]) / (h * h);
+    const m = [momentSign * fA[momentKey], v0, 0.5 * v1, v2 / 3];
+    segs.push({ a, b, h, m, thStart0: theta, wStart0: w });
+    const invEI = 1 / EI_kNm2;
+    w += theta*h + invEI*(m[0]*h*h/2 + m[1]*h**3/6 + m[2]*h**4/12 + m[3]*h**5/20);
+    theta += invEI*(m[0]*h + m[1]*h*h/2 + m[2]*h**3/3 + m[3]*h**4/4);
   }
-
-  const findSeg = (x) => segs.find(s => x <= s.b + 1e-8) || segs[segs.length - 1];
-  const evalW0 = (x) => {
-    const seg = findSeg(x);
-    if (!seg) return 0;
+  const findSeg = x => segs.find(seg => x <= seg.b + 1e-8) || segs[segs.length - 1];
+  const evalW0 = x => {
+    const seg = findSeg(x); if (!seg) return 0;
     const u = Math.max(0, Math.min(seg.h, x - seg.a));
-    const [m0, m1, m2, m3] = seg.mz;
-    return seg.wStart0 + seg.thStart0 * u + (m0 * u * u / 2 + m1 * Math.pow(u, 3) / 6 + m2 * Math.pow(u, 4) / 12 + m3 * Math.pow(u, 5) / 20) / EIz_kNm2;
+    const [m0,m1,m2,m3] = seg.m;
+    return seg.wStart0 + seg.thStart0*u + (m0*u*u/2 + m1*u**3/6 + m2*u**4/12 + m3*u**5/20)/EI_kNm2;
   };
-  const evalTh0 = (x) => {
-    const seg = findSeg(x);
-    if (!seg) return 0;
+  const evalTh0 = x => {
+    const seg = findSeg(x); if (!seg) return 0;
     const u = Math.max(0, Math.min(seg.h, x - seg.a));
-    const [m0, m1, m2, m3] = seg.mz;
-    return seg.thStart0 + (m0 * u + m1 * u * u / 2 + m2 * Math.pow(u, 3) / 3 + m3 * Math.pow(u, 4) / 4) / EIz_kNm2;
+    const [m0,m1,m2,m3] = seg.m;
+    return seg.thStart0 + (m0*u + m1*u*u/2 + m2*u**3/3 + m3*u**4/4)/EI_kNm2;
   };
-
-  const restrainsY = s => s.kind === 'fixed' || s.kind === 'pin' ||
-    (s.kind === 'roller' && (state.viewMode === '3d' ? (s.plane || 'xy') !== 'xz' : Math.abs(Math.cos(((s.angle || 0) * Math.PI) / 180)) > 1e-6));
+  return { segs, EI: EI_kNm2, evalW0, evalTh0 };
+}
+function solveTwoConstantBC(field, supports, restrained) {
   const eqs = [];
-  sys.supports.filter(restrainsY).forEach(s => {
-    eqs.push({ row: [s.x, 1], rhs: -evalW0(s.x) });
-    if (s.kind === 'fixed') eqs.push({ row: [1, 0], rhs: -evalTh0(s.x) });
+  supports.filter(restrained).forEach(s => {
+    eqs.push({ row: [s.x, 1], rhs: -field.evalW0(s.x) });
+    if (s.kind === 'fixed') eqs.push({ row: [1, 0], rhs: -field.evalTh0(s.x) });
   });
-
   let C1 = 0, C2 = 0;
   if (eqs.length === 2) {
-    const det = eqs[0].row[0] * eqs[1].row[1] - eqs[0].row[1] * eqs[1].row[0];
-    if (Math.abs(det) > 1e-12) {
-      C1 = (eqs[0].rhs * eqs[1].row[1] - eqs[1].rhs * eqs[0].row[1]) / det;
-      C2 = (eqs[0].row[0] * eqs[1].rhs - eqs[1].row[0] * eqs[0].rhs) / det;
-    }
+    const v = solveLinearSystem([eqs[0].row, eqs[1].row], [eqs[0].rhs, eqs[1].rhs]);
+    if (v) [C1,C2] = v;
   } else if (eqs.length > 2) {
-    let a11 = 0, a12 = 0, a22 = 0, b1 = 0, b2 = 0;
+    const A = [[0,0],[0,0]], B = [0,0];
     eqs.forEach(e => {
-      a11 += e.row[0] * e.row[0]; a12 += e.row[0] * e.row[1]; a22 += e.row[1] * e.row[1];
-      b1 += e.row[0] * e.rhs; b2 += e.row[1] * e.rhs;
+      A[0][0] += e.row[0]**2; A[0][1] += e.row[0]*e.row[1];
+      A[1][0] += e.row[0]*e.row[1]; A[1][1] += e.row[1]**2;
+      B[0] += e.row[0]*e.rhs; B[1] += e.row[1]*e.rhs;
     });
-    const det = a11 * a22 - a12 * a12;
-    if (Math.abs(det) > 1e-12) {
-      C1 = (b1 * a22 - b2 * a12) / det;
-      C2 = (a11 * b2 - a12 * b1) / det;
-    }
+    const v = solveLinearSystem(A,B); if (v) [C1,C2] = v;
   }
-
-  const evalW_mm = (x) => (evalW0(x) + C1 * x + C2) * 1000;
-  const evalTh = (x) => evalTh0(x) + C1;
-  const pts = [];
+  const evalW_mm = x => (field.evalW0(x) + C1*x + C2)*1000;
+  const evalTh = x => field.evalTh0(x) + C1;
+  const pts = [], samples = Math.max(240, Math.ceil(state.L*60));
   let maxW = 0, maxWx = 0;
-  const checkCand = (x) => {
-    const w = evalW_mm(x);
-    if (Math.abs(w) > Math.abs(maxW)) { maxW = w; maxWx = x; }
+  for (let i=0;i<=samples;i++) {
+    const x = state.L*i/samples, w = evalW_mm(x);
+    pts.push({x,w});
+    if (Math.abs(w)>Math.abs(maxW)) { maxW=w; maxWx=x; }
+  }
+  return { ...field, C1, C2, evalW_mm, evalTh, pts, maxW, maxWx };
+}
+function computeDeflection2D(sys, sortedKeys, EIz_kNm2, EIy_kNm2, EA_kN) {
+  const zeroField = () => ({
+    pts: [{x:0,w:0},{x:state.L,w:0}], segs:[], EI:0,
+    maxW:0, maxWx:0, C1:0, C2:0,
+    evalW_mm:()=>0, evalW0:()=>0, evalTh0:()=>0, evalTh:()=>0
+  });
+  const empty = {
+    ...zeroField(), y:zeroField(), z:zeroField(),
+    maxResultant:0, maxResultantX:0, evalWy_mm:()=>0, evalWz_mm:()=>0,
+    Cax:0, bcValid:false, evalW_mm:()=>0
   };
-
-  segs.forEach((seg, idx) => {
-    const nSub = Math.max(12, Math.round((seg.h / state.L) * 240));
-    for (let k = 0; k <= nSub; k++) {
-      const x = seg.a + (k / nSub) * seg.h;
-      const w = evalW_mm(x);
-      if (k > 0 || idx === 0) pts.push({ x, w });
-      checkCand(x);
-      if (k < nSub) {
-        const xNext = seg.a + ((k + 1) / nSub) * seg.h;
-        const t1 = evalTh(x), t2 = evalTh(xNext);
-        if (t1 * t2 < 0) {
-          let lo = x, hi = xNext;
-          for (let it = 0; it < 22; it++) {
-            const mid = 0.5 * (lo + hi);
-            if (evalTh(lo) * evalTh(mid) <= 0) hi = mid; else lo = mid;
-          }
-          checkCand(0.5 * (lo + hi));
-        }
-      }
+  if (!sys.valid) return empty;
+  const by = integrateBendingField(sys, sortedKeys, EIz_kNm2, 'Mz', 'Vy', 1);
+  if (state.viewMode === '3d') {
+    // With x along the beam and z transverse to the x–z plane, My has the opposite curvature sign.
+    const bz = integrateBendingField(sys, sortedKeys, EIy_kNm2, 'My', 'Vz', -1);
+    const restrY = s => s.kind === 'pin' || s.kind === 'fixed' || (s.kind === 'roller' && (s.plane || 'xy') === 'xy');
+    const restrZ = s => s.kind === 'pin' || s.kind === 'fixed' || (s.kind === 'roller' && (s.plane || 'xy') === 'xz');
+    const fy = solveTwoConstantBC(by, sys.supports, restrY);
+    const fz = solveTwoConstantBC(bz, sys.supports, restrZ);
+    const n = Math.max(240, Math.ceil(state.L*60));
+    let maxR=0, maxRx=0;
+    for (let i=0;i<=n;i++) { const x=state.L*i/n, r=Math.hypot(fy.evalW_mm(x),fz.evalW_mm(x)); if (r>maxR) {maxR=r; maxRx=x;} }
+    return { ...fy, y: fy, z: fz, maxResultant:maxR, maxResultantX:maxRx,
+      evalWy_mm:fy.evalW_mm, evalWz_mm:fz.evalW_mm,
+      bcValid:fy.segs.length>0 && fz.segs.length>0 };
+  }
+  // Axial shortening/extension u' = N/(EA); EA is expressed in kN.
+  const axialSegs=[]; let u=0;
+  for (let i=0;i<sortedKeys.length-1;i++) {
+    const a=sortedKeys[i], b=sortedKeys[i+1], h=b-a; if (h<1e-7) continue;
+    const N=evaluateInternalForces(0.5*(a+b),sys).N;
+    const slope=N/EA_kN;
+    axialSegs.push({a,b,uStart:u,slope}); u+=slope*h;
+  }
+  const evalU0 = x => {
+    const seg=axialSegs.find(q=>x<=q.b+1e-8)||axialSegs[axialSegs.length-1];
+    if (!seg) return 0;
+    return seg.uStart+seg.slope*Math.max(0,Math.min(seg.b-seg.a,x-seg.a));
+  };
+  // Rigid-body constants: axial translation, transverse rotation and transverse translation.
+  const eqs=[];
+  sys.supports.forEach(s=>{
+    if (s.kind==='pin' || s.kind==='fixed') {
+      eqs.push({row:[1,0,0],rhs:-evalU0(s.x)});
+      eqs.push({row:[0,s.x,1],rhs:-by.evalW0(s.x)});
+      if (s.kind==='fixed') eqs.push({row:[0,1,0],rhs:-by.evalTh0(s.x)});
+    } else if (s.kind==='roller') {
+      const a=(s.angle||0)*Math.PI/180, nx=-Math.sin(a), ny=Math.cos(a);
+      eqs.push({row:[nx,ny*s.x,ny],rhs:-nx*evalU0(s.x)-ny*by.evalW0(s.x)});
     }
   });
-  return { pts, segs, maxW, maxWx, C1, C2, evalW_mm };
+  let Cax=0,C1=0,C2=0;
+  if (eqs.length===3) {
+    const v=solveLinearSystem(eqs.map(q=>q.row),eqs.map(q=>q.rhs));
+    if (v) [Cax,C1,C2]=v;
+  }
+  const evalW_mm=x=>(by.evalW0(x)+C1*x+C2)*1000;
+  const evalTh=x=>by.evalTh0(x)+C1;
+  const evalU_mm=x=>(evalU0(x)+Cax)*1000;
+  const n=Math.max(240,Math.ceil(state.L*60)), pts=[]; let maxW=0,maxWx=0;
+  for(let i=0;i<=n;i++) { const x=state.L*i/n,w=evalW_mm(x); pts.push({x,w}); if(Math.abs(w)>Math.abs(maxW)){maxW=w;maxWx=x;} }
+  return { ...by, C1, C2, Cax, axialSegs, evalU_mm, evalW_mm, evalTh, pts, maxW, maxWx, bcValid:eqs.length===3 };
 }
 
 // ============================================================================
 // SZAKASZFÜGGVÉNYEK KIÍRÁSA
 // ============================================================================
 function formatPoly(coeffs, variableLabel, unit) {
-  const fmt = (n) => {
-    const rounded = Number(n.toFixed(3));
-    return Math.abs(rounded) < 1e-4 ? '0' : rounded.toString();
-  };
+  // Significant-digit formatting preserves small axial/rigid-body terms and large terms alike.
+  const fmt = n => Math.abs(n) < 1e-12 ? '0' : Number(n.toPrecision(5)).toString();
   const terms = [];
   const powers = ['', variableLabel, `${variableLabel}²`, `${variableLabel}³`, `${variableLabel}⁴`, `${variableLabel}⁵`];
   for (let p = coeffs.length - 1; p >= 0; p--) {
-    const r = Number(coeffs[p].toFixed(3));
-    if (Math.abs(r) < 1e-4) continue;
+    const r = Number.isFinite(coeffs[p]) ? Number(coeffs[p].toPrecision(5)) : 0;
+    if (Math.abs(r) < 1e-12) continue;
     const absStr = fmt(Math.abs(r));
     const sign = r < 0 ? '−' : (terms.length > 0 ? '+' : '');
     const uPart = p === 0 ? absStr : (absStr === '1' ? powers[p] : `${absStr}·${powers[p]}`);
@@ -1921,7 +2282,7 @@ function buildSectionFormulas(sys, sortedKeys, defl, EIz_kNm2) {
           (mz1 / 6) * s,
           (mz2 / 12) * s,
           (mz3 / 20) * s
-        ].map(v => Math.abs(v) < 1e-4 ? 0 : Number(v.toFixed(3)));
+        ].map(v => Math.abs(v) < 1e-12 ? 0 : Number(v.toPrecision(8)));
         wStr = formatPoly(c, uLabel, 'mm');
         const kI = 1 / EIz_kNm2;
         wStart_m = wStart_m + thetaStart * h + kI * (mz0 * h * h / 2 + mz1 * Math.pow(h, 3) / 6 + mz2 * Math.pow(h, 4) / 12 + mz3 * Math.pow(h, 5) / 20);
@@ -1940,6 +2301,17 @@ function buildSectionFormulas(sys, sortedKeys, defl, EIz_kNm2) {
       const vz1 = (-3 * fA.Vz + 4 * fM.Vz - fB.Vz) / h;
       const vz2 = (2 * fA.Vz - 4 * fM.Vz + 2 * fB.Vz) / (h * h);
       const my0 = fA.My, my1 = vz0, my2 = 0.5 * vz1, my3 = vz2 / 3;
+      const localDeflPoly = field => {
+        if (!field || !field.segs) return '0 [mm]';
+        const sg = field.segs.find(q => Math.abs(q.a-a)<1e-7);
+        if (!sg || !(field.EI>1e-12)) return '0 [mm]';
+        const [m0,m1,m2,m3] = sg.m, fac=1000/field.EI;
+        return formatPoly([
+          (sg.wStart0 + field.C1*a + field.C2)*1000,
+          (sg.thStart0 + field.C1)*1000,
+          0.5*m0*fac, m1*fac/6, m2*fac/12, m3*fac/20
+        ], uLabel, 'mm');
+      };
       html += `
         <div class="formula-item">
           <div><b>Szakasz [${fmtX(a)}; ${fmtX(b)}] m:</b></div>
@@ -1949,6 +2321,8 @@ function buildSectionFormulas(sys, sortedKeys, defl, EIz_kNm2) {
           <div style="color:var(--col-vy);">V<sub>y</sub>(x) = ${formatPoly([vy0, vy1, vy2], uLabel, 'kN')}</div>
           <div style="color:var(--col-vz);">V<sub>z</sub>(x) = ${formatPoly([vz0, vz1, vz2], uLabel, 'kN')}</div>
           <div style="color:var(--col-n);">N(x) = ${formatPoly([n0, n1], uLabel, 'kN')}</div>
+          <div style="color:var(--col-w);">w<sub>y</sub>(x) = ${localDeflPoly(defl.y)}</div>
+          <div style="color:#be185d;">w<sub>z</sub>(x) = ${localDeflPoly(defl.z)}</div>
         </div>`;
     }
   }
@@ -1963,7 +2337,7 @@ function renderLoadLegend() {
     return;
   }
   box.innerHTML = loads.map((ld, idx) => {
-    const col = ld.color || '#0033cc';
+    const col = safeHexColor(ld.color, '#2457c5');
     const plTag = state.viewMode === '3d' ? ` [${ld.plane || 'xy'}]` : '';
     let label = '';
     if (ld.kind === 'force') label = `F${idx+1}: ${ld.val}kN @ ${ld.x}m${plTag}`;
@@ -2025,6 +2399,8 @@ function updateProbeBar(sys, defl) {
         <span class="probe-chip" style="border-color:var(--col-vy);color:var(--col-vy);">Vy=${pRes.Vy.toFixed(2)}</span>
         <span class="probe-chip" style="border-color:var(--col-vz);color:var(--col-vz);">Vz=${pRes.Vz.toFixed(2)}</span>
         <span class="probe-chip" style="border-color:var(--col-n);color:var(--col-n);">N=${pRes.N.toFixed(2)}</span>
+        <span class="probe-chip" style="border-color:var(--col-w);color:var(--col-w);">wy=${defl.y.evalW_mm(pxVal).toFixed(2)} mm</span>
+        <span class="probe-chip" style="border-color:var(--col-w);color:var(--col-w);">wz=${defl.z.evalW_mm(pxVal).toFixed(2)} mm</span>
       `;
     }
   } else {
@@ -2035,7 +2411,8 @@ function updateProbeBar(sys, defl) {
   }
 }
 
-function updateProbeOnly() {
+function updateProbeOnly() { try { _xsUpo(); } finally { xsPin(); xsSched(); } }
+function _xsUpo() {
   if (!lastRenderCtx) return;
   const { sys, defl, diags, diagTopY, lastDiagY } = lastRenderCtx;
   updateProbeBar(sys, defl);
@@ -2060,7 +2437,7 @@ function updateProbeOnly() {
     if (d.maxAbs <= 1e-6) return;
     const scale = d.amp / d.maxAbs;
     const dir = d.invertY ? 1 : -1;
-    const val = d.prop === 'w' ? pW : pRes[d.prop];
+    const val = d.prop === 'w' ? pW : d.prop === 'wy' ? defl.y.evalW_mm(pxVal) : d.prop === 'wz' ? defl.z.evalW_mm(pxVal) : pRes[d.prop];
     const py = d.baseY + dir * val * scale;
     pHtml += `<circle cx="${probePx}" cy="${py.toFixed(2)}" r="4" fill="#fff" stroke="${d.color}" stroke-width="2.2"/>`;
   });
@@ -2071,20 +2448,27 @@ function recalculate() {
   const sys = solveStatics();
   const sec = getSectionProps();
   const E_GPa = Math.max(0.1, parseFloat(document.getElementById('youngMod').value) || 210);
-  const nuVal = Math.min(0.49, Math.max(0.05, parseFloat(document.getElementById('poissonNu').value) || 0.3));
+  const nuRaw = parseFloat(document.getElementById('poissonNu').value);
+  const nuVal = Number.isFinite(nuRaw) ? Math.min(0.499, Math.max(-0.99, nuRaw)) : 0.3;
   const EIz_kNm2 = E_GPa * sec.Iz * 1e-6;
+  const EIy_kNm2 = E_GPa * sec.Iy * 1e-6;
+  const EA_kN = E_GPa * sec.A;
   const G_GPa = E_GPa / (2 * (1 + nuVal));
   const GIt_kNm2 = G_GPa * sec.It * 1e-6;
 
   renderLoadLegend();
 
   document.getElementById('valA').textContent = `${(sec.A / 100).toFixed(2)} cm²`;
+  document.getElementById('lblIx').innerHTML = state.viewMode === '2d' ? 'I<sub>z</sub> [cm⁴]:' : 'I<sub>z</sub> / I<sub>y</sub> [cm⁴]:';
+  document.getElementById('lblIt').innerHTML = LANG === 'en' ? 'Torsion constant I<sub>t</sub> [cm⁴]:' : 'Csavarási állandó I<sub>t</sub> [cm⁴]:';
+  document.getElementById('lblSecMod').innerHTML = state.viewMode === '2d' ? 'W<sub>z</sub> / W<sub>t</sub> [cm³]:' : 'W<sub>z</sub> / W<sub>y</sub> / W<sub>t</sub> [cm³]:';
   document.getElementById('valIx').textContent = state.viewMode === '2d'
-    ? `${(sec.Iz / 10000).toFixed(1)} cm⁴`
-    : `${(sec.Iz / 10000).toFixed(1)} / ${(sec.Iy / 10000).toFixed(1)} cm⁴`;
+    ? `${(sec.Iz / 10000).toFixed(1)}`
+    : `${(sec.Iz / 10000).toFixed(1)} / ${(sec.Iy / 10000).toFixed(1)}`;
+  document.getElementById('valIt').textContent = (sec.It / 10000).toFixed(1);
   document.getElementById('valWx').textContent = state.viewMode === '2d'
-    ? `${(sec.Wz / 1000).toFixed(1)} / ${(sec.Wt / 1000).toFixed(1)} cm³`
-    : `${(sec.Wz / 1000).toFixed(1)} / ${(sec.Wy / 1000).toFixed(1)} / ${(sec.Wt / 1000).toFixed(1)} cm³`;
+    ? `${(sec.Wz / 1000).toFixed(1)} / ${(sec.Wt / 1000).toFixed(1)}`
+    : `${(sec.Wz / 1000).toFixed(1)} / ${(sec.Wy / 1000).toFixed(1)} / ${(sec.Wt / 1000).toFixed(1)}`;
 
   const rBox = document.getElementById('reactionsBox');
   if (!sys.valid) {
@@ -2157,7 +2541,7 @@ function recalculate() {
     return { x: pt.x, side: pt.side, ex: pt.ex || null, ...res };
   });
 
-  const defl = computeDeflection2D(sys, sortedKeys, EIz_kNm2);
+  const defl = computeDeflection2D(sys, sortedKeys, EIz_kNm2, EIy_kNm2, EA_kN);
   const maxPhiDeg = computeTwistDeg(sys, samples, GIt_kNm2);
 
   const fyMPa = Math.max(10, parseFloat(document.getElementById('yieldFy').value) || 235);
@@ -2186,7 +2570,8 @@ function recalculate() {
       <span class="metric-label">|M<sub>z</sub>|<sub>max</sub> / |M<sub>y</sub>|<sub>max</sub>:</span><span class="metric-val" style="color:var(--col-my);">${sys.valid ? `${Math.abs(maxMz).toFixed(1)} / ${Math.abs(maxMy).toFixed(1)} kNm` : '—'}</span>
       <span class="metric-label">|M<sub>x</sub>|<sub>max</sub> (Csavarás T):</span><span class="metric-val" style="color:var(--col-t);">${sys.valid ? Math.abs(maxMx).toFixed(2) + ' kNm' : '—'}</span>
       <span class="metric-label">|V<sub>y</sub>| / |V<sub>z</sub>| / |N|<sub>max</sub>:</span><span class="metric-val">${sys.valid ? `${Math.abs(maxVy).toFixed(1)} / ${Math.abs(maxVz).toFixed(1)} / ${Math.abs(maxN).toFixed(1)} kN` : '—'}</span>
-      <span class="metric-label">|w<sub>y</sub>|<sub>max</sub> / φ<sub>x,max</sub>:</span><span class="metric-val" style="color:var(--col-w);">${sys.valid ? `${Math.abs(defl.maxW).toFixed(2)} mm / ${maxPhiDeg.toFixed(2)}°` : '—'}</span>
+      <span class="metric-label">|w<sub>y</sub>| / |w<sub>z</sub>| / |w<sub>res</sub>|<sub>max</sub>:</span><span class="metric-val" style="color:var(--col-w);">${sys.valid ? `${Math.abs(defl.y.maxW).toFixed(2)} / ${Math.abs(defl.z.maxW).toFixed(2)} / ${defl.maxResultant.toFixed(2)} mm` : '—'}</span>
+      <span class="metric-label">|φ<sub>x</sub>|<sub>max</sub> csavarodás:</span><span class="metric-val">${sys.valid ? `${maxPhiDeg.toFixed(3)}°` : '—'}</span>
     `;
     strGrid.innerHTML = `
       <span class="metric-label">Ferde hajl. + N (σ<sub>max</sub>):</span><span class="metric-val" style="color:var(--col-my);">${sys.valid ? maxSigTotal.toFixed(2) + ' MPa' : '—'}</span>
@@ -2199,7 +2584,9 @@ function recalculate() {
   updateProbeBar(sys, defl);
   buildSectionFormulas(sys, sortedKeys, defl, EIz_kNm2);
   renderSVG(sys, samples, sortedKeys, defl, { maxMz, maxMy, maxMx, maxVy, maxVz, maxN, sec });
+  xsCapture(sys, samples, sortedKeys, maxMzX, sec, defl);
   updateProbeOnly();
+  lastCommittedSnapshot = captureModelSnapshot();
 }
 
 // ============================================================================
@@ -2250,7 +2637,7 @@ function renderFaintCoordinateSystem() {
 function renderSVG(sys, samples, sortedKeys, defl, stats) {
   const svg = document.getElementById('mainSvg');
   const is3D = state.viewMode === '3d';
-  const SVG_H = is3D ? 1130 : 850;
+  const SVG_H = is3D ? 1450 : 850;
   svg.setAttribute('viewBox', `0 0 ${SVG_W} ${SVG_H}`);
 
   const usedColors = new Set(['#0033cc', '#cc1100', '#111111', '#d97706', '#0284c7']);
@@ -2282,7 +2669,7 @@ function renderSVG(sys, samples, sortedKeys, defl, stats) {
   out += renderFaintCoordinateSystem();
 
   const dimY = BEAM_Y + 52;
-  const lastDiagY = is3D ? 1030 : 730;
+  const lastDiagY = is3D ? 1370 : 730;
   const diagTopY = 230;
 
   // Szaggatott segédvonalak a méretvonal alatt indulnak
@@ -2350,7 +2737,8 @@ function renderSVG(sys, samples, sortedKeys, defl, stats) {
     const strokeCol = isSel ? '#cc1100' : '#111111';
     const itemPlane = it.plane || 'xy';
     const isLoadOr3DRoller = ['force', 'moment', 'dist', 'lin_dist'].includes(it.kind) || (is3D && it.kind === 'roller');
-    const isDimmed = is3D && state.activePlane && isLoadOr3DRoller && itemPlane !== state.activePlane;
+    const visiblePlane = it.kind === 'moment' ? itemPlane : (itemPlane === 'xz' ? 'xz' : 'xy');
+    const isDimmed = is3D && state.activePlane && isLoadOr3DRoller && visiblePlane !== state.activePlane;
     const itemOpacity = isDimmed ? 0.17 : 1.0;
 
     if (it.kind === 'pin') {
@@ -2397,7 +2785,7 @@ function renderSVG(sys, samples, sortedKeys, defl, stats) {
           <text x="${isRight ? px+13 : px-22}" y="${BEAM_Y-9}" font-family="monospace" font-size="13" font-weight="bold">${supLbl}</text>
         </g>`;
     } else if (it.kind === 'force') {
-      const col = it.color || '#0033cc';
+      const col = safeHexColor(it.color, '#2457c5');
       const markerId = 'arrow_' + col.replace('#', '');
       const signFlip = it.val < 0 ? Math.PI : 0;
       const radEff = ((it.angle || 0) * Math.PI) / 180 + signFlip;
@@ -2425,12 +2813,21 @@ function renderSVG(sys, samples, sortedKeys, defl, stats) {
           <text x="${lblX.toFixed(1)}" y="${lblY.toFixed(1)}" text-anchor="middle" fill="${col}" font-family="monospace" font-size="12" font-weight="bold" style="paint-order:stroke;stroke:#fff;stroke-width:3px;">${Math.abs(it.val)}kN${planeLbl}</text>
         </g>`;
     } else if (it.kind === 'moment') {
-      const col = it.color || '#d97706';
+      const col = safeHexColor(it.color, '#d97706');
       const markerId = 'arrow_' + col.replace('#', '');
       const cw = it.val >= 0;
       const planeLbl = is3D ? ` [${itemPlane}]` : '';
 
-      if (is3D && itemPlane === 'xz') {
+      if (is3D && itemPlane === 'yz') {
+        const pathD = cw
+          ? `M ${px - 7},${BEAM_Y - 20} A 12,20 0 1,1 ${px + 7},${BEAM_Y - 20}`
+          : `M ${px + 7},${BEAM_Y - 20} A 12,20 0 1,0 ${px - 7},${BEAM_Y - 20}`;
+        out += `
+          <g class="beam-el" data-id="${it.id}" opacity="${itemOpacity}" style="cursor:grab;">
+            <path d="${pathD}" fill="none" stroke="${col}" stroke-width="2.5" marker-end="url(#${markerId})"/>
+            <text x="${px + 20}" y="${BEAM_Y - 17}" fill="${col}" font-family="monospace" font-size="12" font-weight="bold">Mx=${Math.abs(it.val)}kNm</text>
+          </g>`;
+      } else if (is3D && itemPlane === 'xz') {
         // Jobbsodrású My (+y felfelé): felülnézetből CCW (elülső ív balról jobbra)
         const pathD = cw
           ? `M ${px - 18},${BEAM_Y - 5} A 20,9 0 1,0 ${px + 18},${BEAM_Y - 5}`
@@ -2452,7 +2849,7 @@ function renderSVG(sys, samples, sortedKeys, defl, stats) {
           </g>`;
       }
     } else if (it.kind === 'dist') {
-      const col = it.color || '#7c3aed';
+      const col = safeHexColor(it.color, '#7c3aed');
       const markerId = 'arrow_' + col.replace('#', '');
       const p1 = xToPx(Math.min(it.x, it.x2));
       const p2 = xToPx(Math.max(it.x, it.x2));
@@ -2493,7 +2890,7 @@ function renderSVG(sys, samples, sortedKeys, defl, stats) {
           </g>`;
       }
     } else if (it.kind === 'lin_dist') {
-      const col = it.color || '#0284c7';
+      const col = safeHexColor(it.color, '#0284c7');
       const markerId = 'arrow_' + col.replace('#', '');
       const leftToRight = it.x <= it.x2;
       const p1 = xToPx(leftToRight ? it.x : it.x2);
@@ -2583,7 +2980,9 @@ function renderSVG(sys, samples, sortedKeys, defl, stats) {
       { label: 'Mx', unit: 'kNm', baseY: 575, prop: 'Mx', maxAbs: Math.abs(stats.maxMx), invertY: false, color: '#d97706', note: 'Csavarónyomaték (T)', amp: 42 },
       { label: 'Vy', unit: 'kN',  baseY: 725, prop: 'Vy', maxAbs: Math.abs(stats.maxVy), invertY: false, color: '#0f766e', note: 'y-irányú nyírás', amp: 42 },
       { label: 'Vz', unit: 'kN',  baseY: 875, prop: 'Vz', maxAbs: Math.abs(stats.maxVz), invertY: false, color: '#0284c7', note: 'z-irányú nyírás', amp: 42 },
-      { label: 'N',  unit: 'kN',  baseY: 1025, prop: 'N', maxAbs: Math.abs(stats.maxN),  invertY: false, color: '#7c2d12', note: 'Normálerő', amp: 42 }
+      { label: 'N',  unit: 'kN',  baseY: 1025, prop: 'N', maxAbs: Math.abs(stats.maxN),  invertY: false, color: '#7c2d12', note: 'Normálerő', amp: 42 },
+      { label: 'wy', unit: 'mm', baseY: 1180, prop: 'wy', maxAbs: Math.abs(defl.y.maxW), invertY: false, color: '#b91c1c', note: 'y-irányú lehajlás', amp: 42, customSamples: defl.y.pts.map(p=>({x:p.x,side:0,wy:p.w})), maxWx:defl.y.maxWx, maxW:defl.y.maxW },
+      { label: 'wz', unit: 'mm', baseY: 1330, prop: 'wz', maxAbs: Math.abs(defl.z.maxW), invertY: false, color: '#be185d', note: 'z-irányú lehajlás', amp: 42, customSamples: defl.z.pts.map(p=>({x:p.x,side:0,wz:p.w})), maxWx:defl.z.maxWx, maxW:defl.z.maxW }
     ];
   }
 
@@ -2635,7 +3034,7 @@ function renderDiagram({ label, unit, baseY, samples, sortedKeys, prop, maxAbs, 
 
   svgPart += `<path d="${pathD}" fill="${hexToRgba(color, 0.12)}" stroke="${color}" stroke-width="2.1"/>`;
 
-  if (label !== 'w') {
+  if (label !== 'w' && label !== 'wy' && label !== 'wz') {
     for (let k = 1; k < 28; k++) {
       const rx = (k / 28) * state.L;
       const near = samples.reduce((p, c) => Math.abs(c.x - rx) < Math.abs(p.x - rx) ? c : p);
@@ -2693,7 +3092,7 @@ function renderDiagram({ label, unit, baseY, samples, sortedKeys, prop, maxAbs, 
     });
   });
 
-  if (label === 'w' && maxWx !== undefined && Math.abs(maxW) > 1e-3) {
+  if ((label === 'w' || label === 'wy' || label === 'wz') && maxWx !== undefined && Math.abs(maxW) > 1e-3) {
     const px = xToPx(maxWx), py = baseY + dir * maxW * scale, below = py > baseY;
     svgPart += `<line x1="${px}" y1="${baseY}" x2="${px}" y2="${py.toFixed(1)}" stroke="#cc1100" stroke-width="1.3" stroke-dasharray="3 2"/><circle cx="${px}" cy="${py.toFixed(1)}" r="3.6" fill="#cc1100"/>`
       + `<text x="${px}" y="${(below ? py + 14 : py - 6).toFixed(1)}" text-anchor="middle" font-family="monospace" font-size="11" font-weight="bold" fill="#cc1100" style="paint-order:stroke;stroke:#fff;stroke-width:3px;">${maxW.toFixed(2)} mm</text>`
@@ -2747,7 +3146,7 @@ function updateDragPreview() {
   dragPreviewEl.classList.add('visible');
 
   const is3D = state.viewMode === '3d';
-  const plane = is3D ? (state.activePlane || pd.plane || 'xy') : 'xy';
+  const plane = is3D ? (pd.kind === 'moment' ? (state.activePlane || pd.plane || 'xy') : (state.activePlane === 'xz' ? 'xz' : 'xy')) : 'xy';
   pd.plane = plane;
 
   const col = pd.color || '#0033cc';
@@ -2778,7 +3177,16 @@ function updateDragPreview() {
       </svg>`;
   } else if (pd.kind === 'moment') {
     const cw = sgn >= 0;
-    if (is3D && plane === 'xz') {
+    if (is3D && plane === 'yz') {
+      const pathD = cw ? `M -6,-18 A 10,18 0 1,1 6,-18` : `M 6,-18 A 10,18 0 1,0 -6,-18`;
+      inner = `
+        <svg width="130" height="100" viewBox="-65 -50 130 100">
+          ${markerDef}
+          <path d="${pathD}" fill="none" stroke="${col}" stroke-width="2.6" marker-end="url(#${safeId})"/>
+          <text x="0" y="-28" text-anchor="middle" font-family="monospace" font-size="10.5" font-weight="bold" fill="${col}">${sgn >= 0 ? '+Mx' : '−Mx'}${plTag}</text>
+          <text x="0" y="38" text-anchor="middle" font-family="monospace" font-size="9.5" font-weight="bold" fill="#111">[Space = előjel]</text>
+        </svg>`;
+    } else if (is3D && plane === 'xz') {
       const pathD = cw ? `M -18,-5 A 20,9 0 1,0 18,-5` : `M 18,-5 A 20,9 0 1,1 -18,-5`;
       inner = `
         <svg width="130" height="100" viewBox="-65 -50 130 100">
@@ -2869,12 +3277,26 @@ function updateDragPreview() {
 }
 
 document.querySelectorAll('.drag-item').forEach(el => {
+  el.setAttribute('role','button');
+  el.setAttribute('tabindex','0');
+  el.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    e.preventDefault();
+    const kind=el.getAttribute('data-kind'), isLoad=['force','moment','dist','lin_dist'].includes(kind);
+    let plane=state.viewMode==='3d' && state.activePlane==='xz' ? 'xz' : 'xy';
+    if (kind==='moment' && state.viewMode==='3d' && state.activePlane) plane=state.activePlane;
+    let x=Number((state.L/2).toFixed(2)), x2=Math.min(state.L,x+Math.min(2,state.L*.4));
+    if (['dist','lin_dist'].includes(kind) && x2<=x) {x=Math.max(0,state.L-.01);x2=state.L;}
+    const item={id:nextId++,kind,plane,x,x2,val:kind==='moment'?10:(['dist','lin_dist'].includes(kind)?4:10),val2:kind==='lin_dist'?0:undefined,angle:0,color:isLoad?peekLoadColor():undefined};
+    if(kind==='lin_dist'){item.val=0;item.val2=6;}
+    pushUndo(); state.items.push(item); if(isLoad)colorCursor++; state.selectedId=item.id; recalculate(); openPopoverFor(item.id,window.innerWidth/2,120);
+  });
   el.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
     e.preventDefault();
     const kind = el.getAttribute('data-kind');
     const isLoad = ['force', 'moment', 'dist', 'lin_dist'].includes(kind);
-    const chosenPlane = state.viewMode === '3d' ? (state.activePlane || 'xy') : 'xy';
+    const chosenPlane = state.viewMode === '3d' ? (kind === 'moment' ? (state.activePlane || 'xy') : (state.activePlane === 'xz' ? 'xz' : 'xy')) : 'xy';
     state.paletteDrag = {
       kind,
       plane: chosenPlane,
@@ -2897,7 +3319,7 @@ window.addEventListener('keydown', (e) => {
       pd.sign = (pd.sign || 1) * -1;
     } else if (pd.kind === 'lin_dist') {
       pd.linMode = ((pd.linMode || 0) + 1) % 4;
-    } else if (pd.kind === 'force' || pd.kind === 'roller') {
+    } else if (pd.kind === 'force' || (pd.kind === 'roller' && state.viewMode === '2d')) {
       pd.angle = (pd.angle + 90) % 360;
     }
     updateDragPreview();
@@ -2908,7 +3330,7 @@ mainSvgEl.addEventListener('mousemove', (e) => {
   if (state.dragExisting || state.paletteDrag) return;
   const svgRect = mainSvgEl.getBoundingClientRect();
   const is3D = state.viewMode === '3d';
-  const SVG_H = is3D ? 1130 : 850;
+  const SVG_H = is3D ? 1450 : 850;
   const relX = ((e.clientX - svgRect.left) / svgRect.width) * SVG_W;
   const relY = ((e.clientY - svgRect.top) / svgRect.height) * SVG_H;
 
@@ -2916,7 +3338,7 @@ mainSvgEl.addEventListener('mousemove', (e) => {
     if (state.probeX !== null) { state.probeX = null; updateProbeOnly(); }
     return;
   }
-  state.probeX = Number(Math.max(0, Math.min(state.L, pxToX(relX))).toFixed(3));
+  state.probeX = xsSnap(Number(Math.max(0, Math.min(state.L, pxToX(relX))).toFixed(3)));
   updateProbeOnly();
 });
 
@@ -3004,7 +3426,7 @@ window.addEventListener('mouseup', (e) => {
         x2: isSpan ? Math.min(state.L, Number((snappedX + Math.min(2, state.L * 0.4)).toFixed(2))) : snappedX,
         val: finalVal,
         val2: pd.kind === 'lin_dist' ? finalVal2 : undefined,
-        angle: (pd.kind === 'force' || pd.kind === 'roller') ? (pd.angle || 0) : 0,
+        angle: (pd.kind === 'force' || (pd.kind === 'roller' && state.viewMode === '2d')) ? (pd.angle || 0) : 0,
         color: pd.color
       };
       if (isSpan && newItem.x2 <= newItem.x) {
@@ -3048,9 +3470,19 @@ function openPopoverFor(id, clientX, clientY) {
   let fields = `<div class="pop-row"><label>${isSpan ? 'Kezdőpont x₁ [m]:' : 'Pozíció x [m]:'}</label>
     <input type="number" step="0.1" min="0" max="${state.L}" value="${it.x}" oninput="updateItemProp(${id}, 'x', this.value)" onchange="clampPopPos(this, ${id}, 'x')"></div>`;
 
-  if (state.viewMode === '3d' && it.kind !== 'pin' && it.kind !== 'fixed') {
-    const pl = (it.plane === 'xz') ? 'xz' : 'xy';
-    fields += `<div class="pop-row"><label>Munkasík:</label>
+  if (state.viewMode === '3d' && it.kind === 'moment') {
+    const pl = ['xy','xz','yz'].includes(it.plane) ? it.plane : 'xy';
+    fields += `<div class="pop-row"><label>Nyomaték tengelye:</label>
+      <select onchange="updateItemPlane(${id}, this.value)">
+        <option value="xy" ${pl === 'xy' ? 'selected' : ''}>M<sub>z</sub> (hajlítás)</option>
+        <option value="xz" ${pl === 'xz' ? 'selected' : ''}>M<sub>y</sub> (hajlítás)</option>
+        <option value="yz" ${pl === 'yz' ? 'selected' : ''}>M<sub>x</sub> (csavarás)</option>
+      </select>
+    </div>`;
+  } else if (state.viewMode === '3d' && ['force','dist','lin_dist','roller'].includes(it.kind)) {
+    const pl = it.plane === 'xz' ? 'xz' : 'xy';
+    const planeLabel = it.kind === 'roller' ? 'Támasz síkja:' : 'Terhelés síkja:';
+    fields += `<div class="pop-row"><label>${planeLabel}</label>
       <select onchange="updateItemPlane(${id}, this.value)">
         <option value="xy" ${pl === 'xy' ? 'selected' : ''}>x–y sík</option>
         <option value="xz" ${pl === 'xz' ? 'selected' : ''}>x–z sík</option>
@@ -3084,7 +3516,10 @@ function openPopoverFor(id, clientX, clientY) {
   }
 
   document.getElementById('btnPopFlip').style.display = ['force', 'moment', 'dist', 'lin_dist'].includes(it.kind) ? '' : 'none';
-  document.getElementById('btnPopRot').style.display = (it.kind === 'force' || (it.kind === 'roller' && state.viewMode === '2d') || it.kind === 'lin_dist') ? '' : 'none';
+  const rotBtn = document.getElementById('btnPopRot');
+  rotBtn.style.display = (it.kind === 'force' || (it.kind === 'roller' && state.viewMode === '2d') || it.kind === 'lin_dist') ? '' : 'none';
+  rotBtn.textContent = it.kind === 'lin_dist' ? 'p₁ ↔ p₂' : '+90°';
+  rotBtn.title = it.kind === 'lin_dist' ? 'A lineáris teher két végértékének felcserélése' : '90°-os forgatás';
 
   document.getElementById('popBody').innerHTML = fields;
   pop.classList.add('open');
@@ -3110,25 +3545,30 @@ function updateItemProp(id, key, rawStr) {
   if (rawStr === '' || rawStr === '-' || rawStr === '.') return;
   let val = Number(rawStr);
   const it = state.items.find(i => i.id === id);
-  if (!it || !isFinite(val)) return;
+  if (!it || !Number.isFinite(val)) return;
   if (Date.now() - _lastUndoT > 1200) pushUndo();
   _lastUndoT = Date.now();
   if (key === 'x' || key === 'x2') val = Math.max(0, Math.min(state.L, val));
+  if (key === 'angle') val = ((val % 360) + 360) % 360;
+  if (key === 'val' || key === 'val2') val = Math.max(-1e5, Math.min(1e5, val));
   it[key] = val;
+  if (it.kind === 'dist' || it.kind === 'lin_dist') normalizeSpanLoad(it);
   recalculate();
 }
+
 function updateItemPlane(id, plane) {
   const it = state.items.find(i => i.id === id);
   if (!it) return;
   pushUndo();
-  it.plane = plane;
+  it.plane = ['xy','xz','yz'].includes(plane) ? plane : 'xy';
+  if (it.kind !== 'moment' && it.plane === 'yz') it.plane = 'xy';
   recalculate();
 }
 function updateItemColor(id, hex) {
   const it = state.items.find(i => i.id === id);
   if (!it) return;
   pushUndo();
-  it.color = hex;
+  it.color = safeHexColor(hex, '#2457c5');
   recalculate();
 }
 function closePopover() {
@@ -3185,7 +3625,10 @@ function updateBeamLength(val) {
   if (state.probeX !== null) state.probeX = Math.min(newL, state.probeX);
   state.items.forEach(it => {
     it.x = Math.min(newL, it.x);
-    if (it.kind === 'dist' || it.kind === 'lin_dist') it.x2 = Math.min(newL, it.x2);
+    if (it.kind === 'dist' || it.kind === 'lin_dist') {
+      it.x2 = Math.min(newL, it.x2);
+      normalizeSpanLoad(it);
+    }
   });
   recalculate();
 }
@@ -3206,47 +3649,74 @@ function exportJSON() {
     section: state.section,
     items: state.items
   }, null, 2);
-  downloadBlob(new Blob([data], { type: 'application/json' }), 'statika-megoldo3.02_modell.json');
+  downloadBlob(new Blob([data], { type: 'application/json' }), 'statika-megoldo3.03_modell.json');
 }
 function importJSON(e) {
-  const file = e.target.files[0];
+  const file = e.target.files && e.target.files[0];
   if (!file) return;
+  if (file.size > 2 * 1024 * 1024) {
+    alert(LANG === 'en' ? 'The model file is too large (maximum 2 MB).' : 'A modellfájl túl nagy (maximum 2 MB).');
+    e.target.value = ''; return;
+  }
   const reader = new FileReader();
-  reader.onload = (ev) => {
+  reader.onload = ev => {
     try {
       const obj = JSON.parse(ev.target.result);
-      if (!obj || !Array.isArray(obj.items)) throw new Error('format');
+      if (!obj || typeof obj !== 'object' || !Array.isArray(obj.items) || obj.items.length > 200) throw new Error('schema');
+      const finite = (v, fallback, min, max) => {
+        const n = Number(v); return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+      };
+      const validKinds = ['pin','roller','fixed','force','moment','dist','lin_dist'];
+      const incoming = obj.items.filter(it => it && validKinds.includes(it.kind));
+      const newL = finite(obj.L,6,0.5,50);
       pushUndo();
-      state.L = Math.max(0.5, Math.min(50, Number(obj.L) || 6));
-      document.getElementById('beamLen').value = state.L;
-      if (obj.E) document.getElementById('youngMod').value = obj.E;
-      if (obj.nu) document.getElementById('poissonNu').value = obj.nu;
-      if (obj.fy) document.getElementById('yieldFy').value = obj.fy;
-      if (obj.section && ['rect', 'circle', 'tube', 'rhs', 'u_channel', 'i_beam'].includes(obj.section.type)) {
-        state.section = { ...state.section, ...obj.section };
-        document.getElementById('secType').value = state.section.type;
-        renderSectionInputs();
-      }
-      const clampX = v => Math.max(0, Math.min(state.L, Number(v) || 0));
-      const kinds = ['pin', 'roller', 'fixed', 'force', 'moment', 'dist', 'lin_dist'];
-      state.items = obj.items.filter(it => it && kinds.includes(it.kind)).map(it => ({
-        ...it,
-        id: nextId++,
-        plane: it.plane || 'xy',
-        x: clampX(it.x),
-        ...(it.x2 !== undefined ? { x2: clampX(it.x2) } : {})
-      }));
-      colorCursor = state.items.filter(it => ['force', 'moment', 'dist', 'lin_dist'].includes(it.kind)).length;
-      state.selectedId = null;
-      closePopover();
-      setViewMode(obj.viewMode === '3d' ? '3d' : '2d');
-    } catch { alert(LANG === 'en' ? 'Invalid JSON file!' : 'Hibás JSON fájl!'); }
+      state.L = newL;
+      document.getElementById('beamLen').value = newL;
+      document.getElementById('youngMod').value = finite(obj.E,210,1,1000);
+      document.getElementById('poissonNu').value = finite(obj.nu,0.3,-0.99,0.499);
+      document.getElementById('yieldFy').value = finite(obj.fy,235,10,2000);
+      const allowedSections = ['rect','circle','tube','rhs','u_channel','i_beam'];
+      if (obj.section && allowedSections.includes(obj.section.type)) state.section = { ...state.section, ...obj.section };
+      sanitizeSection(state.section);
+      document.getElementById('secType').value = state.section.type;
+      renderSectionInputs();
+      state.items = incoming.map(it => {
+        const kind=it.kind;
+        const plane = kind==='moment' && ['xy','xz','yz'].includes(it.plane) ? it.plane : (it.plane==='xz' ? 'xz' : 'xy');
+        const x=finite(it.x,0,0,state.L);
+        const item={
+          id: nextId++, kind, plane, x,
+          angle: finite(it.angle,0,-360,360),
+          val: finite(it.val,0,-1e5,1e5),
+          color: safeHexColor(it.color, '#2457c5')
+        };
+        if (kind==='dist' || kind==='lin_dist') {
+          item.x2=finite(it.x2,Math.min(state.L,x+0.01),0,state.L);
+          if (kind==='lin_dist') item.val2=finite(it.val2,0,-1e5,1e5);
+          normalizeSpanLoad(item);
+        }
+        if (kind==='pin' || kind==='roller' || kind==='fixed') {
+          item.plane = kind==='roller' && it.plane==='xz' ? 'xz' : 'xy';
+        }
+        return item;
+      });
+      colorCursor = state.items.filter(i=>['force','moment','dist','lin_dist'].includes(i.kind)).length;
+      state.selectedId=null; state.probeX=null;
+      state.viewMode=obj.viewMode==='3d'?'3d':'2d';
+      setViewMode(state.viewMode);
+      lastCommittedSnapshot = captureModelSnapshot();
+    } catch (err) {
+      console.error('Model import rejected:', err);
+      alert(LANG === 'en' ? 'Invalid or unsupported JSON model.' : 'Hibás vagy nem támogatott JSON-modell.');
+    }
     e.target.value = '';
   };
+  reader.onerror = () => { alert(LANG === 'en' ? 'The model file could not be read.' : 'A modellfájl nem olvasható.'); e.target.value=''; };
   reader.readAsText(file);
 }
+
 function exportSVG() {
-  downloadBlob(new Blob([buildExportSvg().str], { type: 'image/svg+xml;charset=utf-8' }), 'statika-megoldo3.02_abrak.svg');
+  downloadBlob(new Blob([buildExportSvg().str], { type: 'image/svg+xml;charset=utf-8' }), 'statika-megoldo3.03_abrak.svg');
 }
 
 // Alapértelmezett induló tartó
@@ -3288,30 +3758,39 @@ window.addEventListener('keydown', (e) => {
 
 // Érintőképernyő támogatás
 (function () {
-  let active = false;
+  let active = false, svgTap = null;
   const fire = (type, t, target) => (target || window).dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, clientX: t.clientX, clientY: t.clientY, button: 0, view: window }));
-  document.addEventListener('touchstart', (e) => {
+  document.addEventListener('touchstart', e => {
     if (e.touches.length !== 1) return;
-    const el = e.target.closest && e.target.closest('.drag-item, .beam-el');
-    if (el) { active = true; e.preventDefault(); fire('mousedown', e.touches[0], el); }
-    else if (e.target.closest && e.target.closest('#mainSvg')) fire('mousemove', e.touches[0], mainSvgEl);
-  }, { passive: false });
-  document.addEventListener('touchmove', (e) => {
-    if (active) { e.preventDefault(); fire('mousemove', e.touches[0]); }
-    else if (e.target.closest && e.target.closest('#mainSvg')) fire('mousemove', e.touches[0], mainSvgEl);
-  }, { passive: false });
-  const end = (e) => { if (!active) return; active = false; fire('mouseup', e.changedTouches[0]); };
-  document.addEventListener('touchend', end);
-  document.addEventListener('touchcancel', end);
+    const t=e.touches[0], el=e.target.closest && e.target.closest('.drag-item, .beam-el');
+    if (el) { active=true; svgTap=null; e.preventDefault(); fire('mousedown',t,el); }
+    else if (e.target.closest && e.target.closest('#mainSvg')) { svgTap={x:t.clientX,y:t.clientY}; fire('mousemove',t,mainSvgEl); }
+  }, {passive:false});
+  document.addEventListener('touchmove',e=>{
+    const t=e.touches[0]; if(!t)return;
+    if(active){e.preventDefault();fire('mousemove',t);} else if(svgTap){ if(Math.hypot(t.clientX-svgTap.x,t.clientY-svgTap.y)>8)svgTap.moved=true; fire('mousemove',t,mainSvgEl); }
+  },{passive:false});
+  const end=e=>{
+    const t=e.changedTouches[0];
+    if(active){active=false;fire('mouseup',t);return;}
+    if(svgTap && !svgTap.moved){fire('click',t,mainSvgEl);}
+    svgTap=null;
+  };
+  document.addEventListener('touchend',end);
+  document.addEventListener('touchcancel',()=>{active=false;svgTap=null;});
 })();
+
+// ============================================================================
+// NYELV / LANGUAGE})();
 
 // ============================================================================
 // NYELV / LANGUAGE (HU ⇄ EN)
 // ============================================================================
 const EN = {
-  "STATIKA-MEGOLDO3.02 // IVF & FESZÜLTSÉG": "STATIKA-MEGOLDO3.02 // INTERNAL FORCES & STRESS",
+  "STATIKA-MEGOLDÓ 3.03 // TARTÓANALÍZIS": "STATICS SOLVER 3.03 // BEAM ANALYSIS",
   "2D Síkbeli rúd (M · V · N · w)": "2D planar beam (M · V · N · w)",
   "3D Térbeli rúd (Mz · My · Mx · Vy · Vz · N)": "3D spatial beam (Mz · My · Mx · Vy · Vz · N)",
+  "3D Térbeli rúd (Mz · My · Mx · Vy · Vz · N · wy · wz)": "3D spatial beam (Mz · My · Mx · Vy · Vz · N · wy · wz)",
   "2D Ábra": "2D View",
   "3D Térbeli": "3D Spatial",
   "Súgó": "Help",
@@ -3330,7 +3809,17 @@ const EN = {
   "0,5 m": "0.5 m",
   "1,0 m": "1.0 m",
   "2. Keresztmetszet Jellemzők": "2. Cross-section properties",
+  "Mₓ csavarás": "Mx torsion",
+  "Nyomaték tengelye:": "Moment axis:",
+  "Mₓ (csavarás)": "Mx (torsion)",
+  "2D egyensúly OK": "2D equilibrium OK",
+  "3D egyensúly OK": "3D equilibrium OK",
+  "Mérnöki előzetes ellenőrzés": "Preliminary engineering check",
+  "A globális σ és τ eredmények konzervatív burkolóértékek: a különböző komponensek abszolút maximumait összegezik, ezért nem feltétlenül egyetlen pont tényleges feszültségállapotát adják.": "Global σ and τ values are conservative envelopes: absolute component maxima are summed, so they do not necessarily describe the actual stress state at a single point.",
+  "Modell: lineárisan rugalmas, prizmatikus Euler–Bernoulli-gerenda, kis alakváltozásokkal. A nyírási alakváltozás, stabilitáskihajlás, vetemedés, lokális hatások és a keresztmetszet nyírási középpontjának excentricitása nincs figyelembe véve. Az eredmény mérnöki előzetes ellenőrzés, nem szabvány szerinti méretezési igazolás.": "Model: linearly elastic, prismatic Euler–Bernoulli beam under small deformations. Shear deformation, buckling, warping, local effects, and shear-centre eccentricity are not included. Results are a preliminary engineering check, not a code-compliant design verification.",
   "Szelvény típusa:": "Section type:",
+  "Saint-Venant-féle csavarási állandó; nyitott vékonyfalú szelvényeknél közelítő érték.": "Saint-Venant torsion constant; approximate for open thin-walled sections.",
+  "Az új koncentrált nyomaték Mx tengelyű lesz": "The next concentrated moment will act about the Mx axis",
   "Téglalap (b × h)": "Rectangle (b × h)",
   "Tömör kör (Ød)": "Solid circle (Ød)",
   "Cső (ØD / Ød)": "Tube (ØD / Ød)",
@@ -3348,6 +3837,12 @@ const EN = {
   "Terület (A):": "Area (A):",
   "K z / K y / K t :": "W z / W y / W t :",
   "Munkasík (3D):": "Working plane (3D):",
+  "Munkasík / tengely (3D):": "Working plane / moment axis (3D):",
+  "Mx nyomaték": "Mx torque",
+  "Mx csavarónyomaték kiválasztva (csak a nyomatékterhelés tengelyére hat)": "Mx torsional moment selected (applies only to the moment-load axis)",
+  "Támasz síkja:": "Support plane:",
+  "Terhelés síkja:": "Load plane:",
+  "p₁ ↔ p₂": "p₁ ↔ p₂",
   "x–y sík": "x–y plane",
   "x–z sík": "x–z plane",
   "Mind látszik": "Show all",
@@ -3437,7 +3932,9 @@ const EN = {
   "(Csavarás T):": "(Torsion T):",
   "A térbeli kényszerek nem akadályozzák meg az összes térbeli elmozdulást/elfordulást.": "The spatial constraints do not prevent all displacements/rotations.",
   "Csuklós támasz (Húzd a rúdra!)": "Pinned support (drag onto the beam)",
+  "Csuklós támasz (3D modell: Fx, Fy, Fz, Mx reakció)": "Pinned support (3D model: Fx, Fy, Fz, Mx reactions)",
   "Görgős támasz (Húzd a rúdra! Space = +90°)": "Roller support (drag onto the beam; Space = +90°)",
+  "Görgős támasz (2D: Space = +90°; 3D: x–y / x–z sík)": "Roller support (2D: Space = +90°; 3D: x–y / x–z plane)",
   "Befogás (Húzd a rúdra!)": "Fixed support (drag onto the beam)",
   "Koncentrált erő F (Húzd a rúdra! Space = +90°)": "Point load F (drag onto the beam; Space = +90°)",
   "Koncentrált nyomaték M (Space = előjel ±)": "Concentrated moment M (Space = sign ±)",
@@ -3452,15 +3949,20 @@ const EN = {
   "Váltás 2D síkbeli és 3D térbeli ábra között": "Switch between 2D planar and 3D spatial view",
   "Előjel megfordítása (±)": "Flip sign (±)",
   "90°-os forgatás": "Rotate 90°",
+  "A lineáris teher két végértékének felcserélése": "Swap the two end values of the linear load",
   "Készítette: Seller Fülöp · 2026": "Created by Fülöp Seller · 2026",
   "Egyedi weboldal / 3D nyomtatás:": "Custom websites / 3D printing:",
   "Névtelen látogatottság-mérés.": "Anonymous visit counting.",
   "Húzd rá a rúdra": "Drag onto the beam",
   "a felső sávból a támaszokat (csukló, görgő, befogás) és a terheléseket. Az elem „odatapad” a rúd végéhez, a többi elemhez és a rácshoz.": "the supports (pin, roller, fixed) and loads from the top bar. Items snap to the beam ends, to other items and to the grid.",
   "Húzás közben Space:": "While dragging, Space:",
+  "2D-ben az erő és a görgő 90°-kal fordul; 3D-ben a görgő síkját az elem beállításainál válaszd ki. A nyomaték és az egyenletes teher előjele, a lineáris teher iránya változtatható.": "in 2D, forces and rollers rotate by 90°; in 3D, select the roller plane in its settings. You can reverse the moment and uniform-load signs, and change the linear-load direction.",
   "erő és görgős támasz 90°-ot fordul; nyomatéknál és megoszló terheknél előjelet/irányt vált (+/−).": "rotates forces and roller supports by 90°; for moments and distributed loads it flips sign/direction (+/−).",
   "= mégse.": "= cancel.",
   "2D-ben pontosan 3 kényszer": "In 2D exactly 3 constraints",
+  "2D-ben 3, 3D-ben 6 független reakciókomponens": "3 independent reaction components in 2D and 6 in 3D",
+  "3D-ben a csuklós támaszmodell Fx, Fy, Fz és Mx reakciót vesz fel; az x–y síkú görgő y, az x–z síkú görgő z irányú elmozdulást akadályoz. A befogás 6 komponenst vesz fel.": "In 3D, the pin-support model provides Fx, Fy, Fz and Mx reactions; an x–y-plane roller restrains y displacement, while an x–z-plane roller restrains z displacement. A fixed support provides 6 reaction components.",
+  "szükséges. 3D-ben a csukló Fx, Fy, Fz és Mx reakciót vesz fel; a görgő a kiválasztott sík normális irányában támaszt, a befogás 6 komponenst vesz fel.": "are required. In 3D, the pin provides Fx, Fy, Fz and Mx reactions; the roller restrains normal displacement to its selected plane; the fixed support provides 6 reaction components.",
   "kell (pl. csukló + görgő, vagy egy befogás). 3D-ben 6 kényszer szükséges.": "are needed (e.g. pin + roller, or one fixed support). 3D requires 6 constraints.",
   "Kattints egy elemre": "Click an item",
   "a nagyság (lineáris tehernél p₁ és p₂), szög, pozíció és szín beállításához; húzással mozgathatod,": "to set magnitude (p₁ and p₂ for linear loads), angle, position and colour; drag to move it,",
@@ -3471,10 +3973,11 @@ const EN = {
   "Előjelszabály (tankönyvi): N húzás +, V balról felfelé +, M a húzott oldalra rajzolva, w felfelé +. Egység: kN, m, kNm, mm, MPa.": "Sign convention (textbook): N tension +, V upward from the left +, M drawn on the tension side, w upward +. Units: kN, m, kNm, mm, MPa."
 };
 const EN_RE = [
-  [/^2D módban pontosan 3 független támaszkényszer kell \(jelenleg: (\d+)\)\. Tégy fel még támaszt: pl\. csukló \+ görgő, vagy egy befogás\.$/, n => `Exactly 3 independent support constraints are needed in 2D mode (currently: ${n}). Add another support, e.g. pin + roller, or one fixed support.`],
-  [/^2D módban pontosan 3 független támaszkényszer kell \(jelenleg: (\d+)\)\. Túl sok kényszer \(statikailag határozatlan\): vegyél el egyet\.$/, n => `Exactly 3 independent support constraints are needed in 2D mode (currently: ${n}). Too many constraints (statically indeterminate): remove one.`],
-  [/^3D módban 6 független térbeli támaszkényszer szükséges \(pl\. 1 befogás = 6, vagy 1 csukló \+ 2 görgő = 6\)\. Jelenleg: (\d+)\.$/, n => `3D mode needs 6 independent spatial constraints (e.g. 1 fixed support = 6, or 1 pin + 2 rollers = 6). Currently: ${n}.`],
-  [/^Szakasz \[(.+)\] m:$/, r => `Segment [${r}] m:`]
+  [/^2D módban 3 független reakciókomponens szükséges \(jelenleg: (\d+)\)\. Tégy fel még támaszt: pl\. csukló \+ görgő, vagy egy befogás\.$/, n => `Exactly 3 independent support constraints are needed in 2D mode (currently: ${n}). Add another support, e.g. pin + roller, or one fixed support.`],
+  [/^2D módban 3 független reakciókomponens szükséges \(jelenleg: (\d+)\)\. Túl sok kényszer \(statikailag határozatlan\): vegyél el egyet\.$/, n => `Exactly 3 independent support constraints are needed in 2D mode (currently: ${n}). Too many constraints (statically indeterminate): remove one.`],
+  [/^3D módban 6 független reakciókomponens szükséges \(pl\. 1 befogás = 6, vagy 1 csukló \+ 2 görgő = 6\)\. Jelenleg: (\d+)\.$/, n => `3D mode needs 6 independent spatial constraints (e.g. 1 fixed support = 6, or 1 pin + 2 rollers = 6). Currently: ${n}.`],
+  [/^Szakasz \[(.+)\] m:$/, r => `Segment [${r}] m:`],
+  [/^([23])D reakciókomponens: (\d+)\/(\d+)$/, (d,n,m) => `${d}D reaction components: ${n}/${m}`]
 ];
 
 let LANG = 'hu';
@@ -3484,8 +3987,8 @@ try {
 } catch (e) {}
 const _metaD = document.querySelector('meta[name="description"]');
 const _I18N = {
-  title: { hu: document.title, en: 'statika-megoldo3.02 – 2D / 3D Beam Internal Forces & Stress Analyzer' },
-  desc: { hu: _metaD ? _metaD.content : '', en: 'Free statics solver: drag supports and loads onto the beam and get N, V, M, T diagrams, reactions and maximum stresses in 2D and 3D.' }
+  title: { hu: document.title, en: 'Statika Megoldó 3.03 – 2D / 3D beam analysis' },
+  desc: { hu: _metaD ? _metaD.content : '', en: '2D and 3D beam solver with reactions, internal-force diagrams, deflection, and approximate cross-section stress checks.' }
 };
 const _orig = new WeakMap();
 const _norm = s => s.replace(/\s+/g, ' ').trim();
@@ -3532,7 +4035,7 @@ function applyLangChrome() {
   document.getElementById('langHu').classList.toggle('active', LANG === 'hu');
   document.getElementById('langEn').classList.toggle('active', LANG === 'en');
   const secMod = document.getElementById('lblSecMod');
-  if (secMod) secMod.innerHTML = LANG === 'en' ? 'W<sub>z</sub> / W<sub>y</sub> / W<sub>t</sub>:' : 'K<sub>z</sub> / K<sub>y</sub> / K<sub>t</sub>:';
+  if (secMod) secMod.innerHTML = state.viewMode === '2d' ? 'W<sub>z</sub> / W<sub>t</sub> [cm³]:' : 'W<sub>z</sub> / W<sub>y</sub> / W<sub>t</sub> [cm³]:';
 }
 function setLang(l) {
   if (l === LANG) return;
@@ -3556,12 +4059,230 @@ new MutationObserver(ms => {
   targets.forEach(x => walkLang(x));
 }).observe(document.body, { childList: true, subtree: true });
 
+// ============================================================================
+// KERESZTMETSZETI FESZÜLTSÉG-ABLAK (hőtérkép a szilardsag-megoldo magjából)
+// ============================================================================
+const XS = { mode: 'sig', pin: null, sn: null, open: false, c: null, R: null, r: 0, g: null, cv: document.createElement('canvas') };
+const xL = (a, b) => LANG === 'en' ? b : a;
+const xF = v => (Math.abs(v) < 5e-3 ? 0 : v).toFixed(2);
+function xsTrack(n) {
+  try { if (typeof GOATCOUNTER_CODE !== 'undefined' && GOATCOUNTER_CODE && window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'event/' + n, title: n, event: true }); } catch (e) {}
+}
+function xsCapture(sys, samples, keys, mx, sec, defl) {
+  try {
+    const P = new Set([0, state.L, mx, ...keys]);
+    if (sys.valid) {
+      samples.forEach(q => { if (q.ex) P.add(q.x); });
+      for (let i = 1; i < samples.length; i++) {
+        const a = samples[i - 1], b = samples[i];
+        if (b.x > a.x && a.Mz * b.Mz < 0) P.add(a.x + (b.x - a.x) * Math.abs(a.Mz) / (Math.abs(a.Mz) + Math.abs(b.Mz)));
+      }
+      if (defl && isFinite(defl.maxWx)) P.add(defl.maxWx);
+    }
+    XS.c = { sys, sec, mx, snap: [...P].filter(v => v >= 0 && v <= state.L).sort((a, b) => a - b) };
+  } catch (e) { XS.c = null; }
+}
+function xsSnap(x) {
+  XS.sn = null;
+  if (!XS.c) return x;
+  const th = 9 / BEAM_W * state.L;
+  let b = null, bd = th;
+  for (const p of XS.c.snap) { const d = Math.abs(p - x); if (d < bd) { bd = d; b = p; } }
+  if (b !== null) { XS.sn = b; return Number(b.toFixed(3)); }
+  return x;
+}
+function xsCh(P, c, hz) {
+  const a = hz ? 1 : 0, b = hz ? 0 : 1, v = [];
+  for (const Q of P) for (let i = 0; i < Q.length; i++) {
+    const p = Q[i], q = Q[(i + 1) % Q.length];
+    if ((p[a] <= c && q[a] > c) || (q[a] <= c && p[a] > c)) v.push(p[b] + (c - p[a]) * (q[b] - p[b]) / (q[a] - p[a]));
+  }
+  v.sort((u, w) => u - w);
+  const r = []; for (let i = 0; i + 1 < v.length; i += 2) r.push([v[i], v[i + 1]]);
+  return r;
+}
+function xsPr(P, hz, bb) {   // Zsuravszkij: S/a profil (egységnyi V-re, I nélkül)
+  const lo = hz ? bb.y0 : bb.z0, hi = hz ? bb.y1 : bb.z1, n = 240, d = (hi - lo) / n, t = new Array(n).fill(0), cc = [], aa = [];
+  for (let i = 0; i < n; i++) { const c = lo + (i + .5) * d; cc.push(c); aa.push(xsCh(P, c, hz).reduce((s, q) => s + q[1] - q[0], 0)); }
+  let S = 0;
+  for (let i = n - 1; i >= 0; i--) { const q = cc[i] * aa[i] * d; t[i] = aa[i] > 1e-9 ? Math.abs(S + q / 2) / aa[i] : 0; S += q; }
+  return { lo, d, n, t };
+}
+const xsTq = (p, v) => p.t[Math.max(0, Math.min(p.n - 1, Math.floor((v - p.lo) / p.d)))];
+function xsGeom() {
+  const s = state.section, k = JSON.stringify(s);
+  if (XS.g && XS.g.k === k) return XS.g;
+  const m = v => Math.max(1, +v || 1);
+  const R = (w, h, c) => { const x = w / 2, y = h / 2, a = [[-x, -y], [x, -y], [x, y], [-x, y]]; return c ? a.reverse() : a; };
+  const C = (r, c) => { const a = []; for (let i = 0; i < 120; i++) { const t = (c ? -1 : 1) * 2 * Math.PI * i / 120; a.push([r * Math.cos(t), r * Math.sin(t)]); } return a; };
+  const t = s.type; let P;
+  if (t === 'rect') P = [R(m(s.b), m(s.h))];
+  else if (t === 'circle') P = [C(m(s.d) / 2)];
+  else if (t === 'tube') P = [C(m(s.D) / 2), C(Math.max(.1, Math.min(+s.d_in || 0, m(s.D) - .1)) / 2, 1)];
+  else if (t === 'rhs') P = [R(m(s.b), m(s.h)), R(m(s.b) - 2 * m(s.t), m(s.h) - 2 * m(s.t), 1)];
+  else if (t === 'i_beam') { const b = m(s.b) / 2, h = m(s.h) / 2, w = m(s.tw) / 2, f = m(s.tf); P = [[[-b, -h], [b, -h], [b, -h + f], [w, -h + f], [w, h - f], [b, h - f], [b, h], [-b, h], [-b, h - f], [-w, h - f], [-w, -h + f], [-b, -h + f]]]; }
+  else { const b = m(s.b), h = m(s.h), e = m(s.t), u = s.uDir, q = [[0, 0], [b, 0], [b, e], [e, e], [e, h - e], [b, h - e], [b, h], [0, h]]; P = [q.map(([z, y]) => u === 'left' ? [b - z, y] : u === 'down' ? [y, z] : u === 'up' ? [y, b - z] : [z, y])]; }
+  let A = 0, Qx = 0, Qy = 0;
+  for (const Q of P) for (let i = 0; i < Q.length; i++) { const [a, b] = Q[i], [c, d] = Q[(i + 1) % Q.length], w = a * d - c * b; A += w / 2; Qy += (a + c) * w / 6; Qx += (b + d) * w / 6; }
+  const zc = Qy / A, yc = Qx / A;
+  P = P.map(Q => Q.map(([z, y]) => [z - zc, y - yc]));
+  const all = P.flat(), zs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const bb = { z0: Math.min(...zs), z1: Math.max(...zs), y0: Math.min(...ys), y1: Math.max(...ys) };
+  const st = Math.max(bb.z1 - bb.z0, bb.y1 - bb.y0) / 150, Nx = Math.ceil((bb.z1 - bb.z0) / st), Ny = Math.ceil((bb.y1 - bb.y0) / st), ins = new Uint8Array(Nx * Ny);
+  for (let j = 0; j < Ny; j++) { const iv = xsCh(P, bb.y0 + (j + .5) * st, true); for (let i = 0; i < Nx; i++) { const z = bb.z0 + (i + .5) * st; if (iv.some(q => z >= q[0] && z <= q[1])) ins[j * Nx + i] = 1; } }
+  return XS.g = { k, P, bb, st, Nx, Ny, ins, tors: t === 'circle' || t === 'tube', py: xsPr(P, true, bb), pz: xsPr(P, false, bb) };
+}
+const XCD = [[-1, [33, 102, 172]], [-.5, [146, 197, 222]], [0, [247, 247, 247]], [.5, [244, 165, 130]], [1, [178, 24, 43]]];
+const XCS = [[0, [255, 255, 217]], [.3, [254, 217, 118]], [.6, [253, 141, 60]], [.85, [227, 26, 28]], [1, [128, 0, 38]]];
+function xsCm(sg, v, vm) {
+  const S = sg ? XCD : XCS, t = vm > 0 ? Math.max(S[0][0], Math.min(1, v / vm)) : 0;
+  for (let i = 0; i < S.length - 1; i++) if (t <= S[i + 1][0]) { const f = (t - S[i][0]) / (S[i + 1][0] - S[i][0]), a = S[i][1], b = S[i + 1][1]; return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+  return S[S.length - 1][1];
+}
+function xsCompute() {
+  const c = XS.c; if (!c || !c.sys.valid) return null;
+  if (XS.pin !== null) XS.pin = Math.min(state.L, XS.pin);
+  const kind = XS.pin !== null ? 'pin' : (state.probeX !== null ? 'hov' : 'idle');
+  const x = kind === 'pin' ? XS.pin : kind === 'hov' ? Math.min(state.L, Math.max(0, state.probeX)) : Math.min(state.L, c.mx || 0);
+  const f = evaluateInternalForces(x, c.sys, 0), g = xsGeom(), s = c.sec, bb = g.bb;
+  const N = f.N * 1e3, Mz = f.Mz * 1e6, My = (f.My || 0) * 1e6, Vy = f.Vy * 1e3, Vz = (f.Vz || 0) * 1e3, kt = g.tors ? (f.Mx || 0) * 1e6 / (s.Iz + s.Iy) : 0;
+  const sig = (z, y) => N / s.A + Mz * y / s.Iz + My * z / s.Iy;
+  const tv = (z, y) => [Vz * xsTq(g.pz, z) / s.Iy - kt * y, Vy * xsTq(g.py, y) / s.Iz + kt * z];
+  const vals = new Float32Array(g.Nx * g.Ny).fill(NaN); let tm = 0, hm = 0;
+  for (let j = 0; j < g.Ny; j++) for (let i = 0; i < g.Nx; i++) {
+    const k = j * g.Nx + i; if (!g.ins[k]) continue;
+    const z = bb.z0 + (i + .5) * g.st, y = bb.y0 + (j + .5) * g.st, sg = sig(z, y), q = tv(z, y), t = Math.hypot(q[0], q[1]), hh = Math.sqrt(sg * sg + 3 * t * t);
+    if (t > tm) tm = t; if (hh > hm) hm = hh;
+    vals[k] = XS.mode === 'sig' ? sg : XS.mode === 'tau' ? t : hh;
+  }
+  let smax = -1e18, smin = 1e18, pmax = [0, 0], pmin = [0, 0];
+  g.P.forEach(Q => Q.forEach(p => { const v = sig(p[0], p[1]); if (v > smax) { smax = v; pmax = p; } if (v < smin) { smin = v; pmin = p; } }));
+  const isS = XS.mode === 'sig', vm = isS ? Math.max(Math.abs(smax), Math.abs(smin)) : XS.mode === 'tau' ? tm : hm;
+  const cv = XS.cv; cv.width = g.Nx; cv.height = g.Ny;
+  const cx = cv.getContext('2d'), id = cx.createImageData(g.Nx, g.Ny);
+  for (let k = 0; k < vals.length; k++) { const v = vals[k]; if (v !== v) continue; const q = xsCm(isS, v, vm); id.data[4 * k] = q[0]; id.data[4 * k + 1] = q[1]; id.data[4 * k + 2] = q[2]; id.data[4 * k + 3] = 255; }
+  cx.putImageData(id, 0, 0);
+  const C0 = N / s.A, C1 = My / s.Iy, C2 = Mz / s.Iz, pz = .1 * (bb.z1 - bb.z0), py = .1 * (bb.y1 - bb.y0); let na = null;
+  if (Math.hypot(C1, C2) > 1e-12) {
+    if (Math.abs(C2) * (bb.y1 - bb.y0) >= Math.abs(C1) * (bb.z1 - bb.z0)) { const a = bb.z0 - pz, b = bb.z1 + pz; na = [[a, -(C0 + C1 * a) / C2], [b, -(C0 + C1 * b) / C2]]; }
+    else { const a = bb.y0 - py, b = bb.y1 + py; na = [[-(C0 + C2 * a) / C1, a], [-(C0 + C2 * b) / C1, b]]; }
+  }
+  const stops = (isS ? XCD : XCS).map(([t, q]) => `<stop offset="${isS ? (t + 1) / 2 : t}" stop-color="rgb(${q})"/>`).join('');
+  return { x, kind, f, g, sig, tv, url: cv.toDataURL(), vm, isS, smax, smin, pmax, pmin, tm, hm, na, stops, pad: [pz, py] };
+}
+function xsMN() { return { sig: xL('σ normálfeszültség', 'σ normal stress'), tau: xL('τ nyírófeszültség', 'τ shear stress'), hmh: xL('σred (Huber–Mises)', 'σred (von Mises)') }[XS.mode]; }
+function xsSvg(R, big, exp) {
+  const g = R.g, bb = g.bb, bw = bb.z1 - bb.z0, bh = bb.y1 - bb.y0, id = big ? 'b' : 'm';
+  const W = big ? 900 : 280, H = big ? 600 : 205, cx = big ? 230 : 140, cy = big ? 245 : 88, box = big ? 330 : 134, s = Math.min(box / bw, box / bh);
+  const X = z => cx + s * (z - (bb.z0 + bb.z1) / 2), Y = y => cy + s * (y - (bb.y0 + bb.y1) / 2);
+  const d = g.P.map(Q => 'M' + Q.map(p => X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join('L') + 'Z').join('');
+  const tx = (x, y, t, a, sz, c, w) => `<text x="${x}" y="${y}" text-anchor="${a || 'start'}" font-size="${sz || 11}" fill="${c || '#111'}"${w ? ' font-weight="700"' : ''}>${t}</text>`;
+  let o = `<svg ${exp ? `xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" ` : ''}viewBox="0 0 ${W} ${H}" font-family="Consolas,'Roboto Mono',monospace">`;
+  if (exp) o += `<rect width="${W}" height="${H}" fill="#fff"/>`;
+  o += `<defs><clipPath id="xc${id}"><path d="${d}" clip-rule="evenodd"/></clipPath><clipPath id="xn${id}"><rect x="${X(bb.z0 - R.pad[0])}" y="${Y(bb.y0 - R.pad[1])}" width="${s * (bw + 2 * R.pad[0])}" height="${s * (bh + 2 * R.pad[1])}"/></clipPath><linearGradient id="xg${id}">${R.stops}</linearGradient></defs>`;
+  o += `<image href="${R.url}" x="${X(bb.z0)}" y="${Y(bb.y0)}" width="${s * g.Nx * g.st}" height="${s * g.Ny * g.st}" preserveAspectRatio="none" clip-path="url(#xc${id})"/>`;
+  o += `<path d="${d}" fill="none" fill-rule="evenodd" stroke="#111" stroke-width="${big ? 2 : 1.5}"/>`;
+  o += `<line x1="${X(bb.z0) - 8}" y1="${Y(0)}" x2="${X(bb.z1) + 8}" y2="${Y(0)}" stroke="#111" stroke-width=".6" stroke-dasharray="6 3 1 3"/><line x1="${X(0)}" y1="${Y(bb.y0) - 8}" x2="${X(0)}" y2="${Y(bb.y1) + 8}" stroke="#111" stroke-width=".6" stroke-dasharray="6 3 1 3"/>`;
+  o += tx(X(bb.z1) + 10, Y(0) + 4, 'z', 'start', 11) + tx(X(0) + 5, Y(bb.y1) + 18, 'y ↓', 'start', 11);
+  if (R.na) o += `<line clip-path="url(#xn${id})" x1="${X(R.na[0][0])}" y1="${Y(R.na[0][1])}" x2="${X(R.na[1][0])}" y2="${Y(R.na[1][1])}" stroke="#111" stroke-width="${big ? 2 : 1.4}" stroke-dasharray="7 4"/>`;
+  if (big && R.isS) {
+    [[R.pmax, '#b2182b', R.smax], [R.pmin, '#2166ac', R.smin]].forEach(([p, c, v]) => { o += `<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="5" fill="#fff" stroke="${c}" stroke-width="2.2"/>` + tx(X(p[0]) + (p[0] >= 0 ? 9 : -9), Y(p[1]) + (p[1] >= 0 ? 16 : -8), v.toFixed(1), p[0] >= 0 ? 'start' : 'end', 11, c, 1); });
+  }
+  const bx0 = big ? 40 : 30, bx1 = big ? 420 : 250, by = big ? 452 : 172, bhh = big ? 12 : 8;
+  o += `<rect x="${bx0}" y="${by}" width="${bx1 - bx0}" height="${bhh}" fill="url(#xg${id})" stroke="#111" stroke-width="1"/>`;
+  o += tx(bx0, by - 5, (R.isS ? 'σ' : XS.mode === 'tau' ? 'τ' : 'σred') + ' [MPa]', 'start', big ? 12 : 10, '#111', 1);
+  const ly = by + bhh + (big ? 14 : 12), fs = big ? 12 : 10;
+  if (R.isS) o += tx(bx0, ly, (-R.vm).toFixed(1), 'start', fs) + tx((bx0 + bx1) / 2, ly, '0', 'middle', fs) + tx(bx1, ly, '+' + R.vm.toFixed(1), 'end', fs);
+  else o += tx(bx0, ly, '0', 'start', fs) + tx(bx1, ly, R.vm.toFixed(1), 'end', fs);
+  if (big) {
+    const prof = (bxp, fn, col, ti) => {
+      const n = 48, pts = []; let vm = 1e-12;
+      for (let i = 0; i <= n; i++) { const y = bb.y0 + bh * i / n, v = fn(y); pts.push([y, v]); vm = Math.max(vm, Math.abs(v)); }
+      const q = pts.map(([y, v]) => `L${(bxp + v * 95 / vm).toFixed(1)} ${Y(y).toFixed(1)}`).join('');
+      let r = `<path d="M${bxp} ${Y(bb.y0)}${q}L${bxp} ${Y(bb.y1)}Z" fill="${col}" fill-opacity=".18" stroke="${col}" stroke-width="2"/><line x1="${bxp}" y1="${Y(bb.y0) - 6}" x2="${bxp}" y2="${Y(bb.y1) + 6}" stroke="#111"/>`;
+      r += tx(bxp, Y(bb.y0) - 24, ti, 'middle', 13, col, 1);
+      [pts[0], pts[n]].forEach(([y, v], i) => { r += tx(bxp + (v >= 0 ? 6 : -6), Y(y) + (i ? 14 : -5), v.toFixed(2), v >= 0 ? 'start' : 'end', 11, col, 1); });
+      return r;
+    };
+    o += prof(530, y => R.sig(0, y), '#0033cc', 'σ(y) [MPa]');
+    o += prof(770, y => { const q = R.tv(0, y); return Math.hypot(q[0], q[1]); }, '#0f766e', '|τ|(y) [MPa]');
+    const F = R.f, d3 = state.viewMode === '3d';
+    o += tx(24, 28, `${xL('Keresztmetszet', 'Cross-section')}  x = ${R.x.toFixed(2)} m  ·  ${xsMN()}`, 'start', 16, '#111', 1);
+    o += tx(24, 524, `N = ${xF(F.N)} kN   V${d3 ? 'y' : ''} = ${xF(F.Vy)} kN   M${d3 ? 'z' : ''} = ${xF(F.Mz)} kNm` + (d3 ? `   Vz = ${xF(F.Vz || 0)} kN   My = ${xF(F.My || 0)} kNm   Mx = ${xF(F.Mx || 0)} kNm` : ''), 'start', 13);
+    o += tx(24, 546, `σmax = ${R.smax.toFixed(2)}   σmin = ${R.smin.toFixed(2)}   τmax = ${R.tm.toFixed(2)}   σred,max = ${R.hm.toFixed(2)}  [MPa]`, 'start', 13);
+    o += tx(24, 568, xL('Szaggatott vonal: semleges tengely (σ = 0)', 'Dashed line: neutral axis (σ = 0)'), 'start', 11, '#555');
+    if (Math.abs(F.Mx || 0) > 1e-9 && !g.tors) o += tx(24, 586, xL('A csavarásból adódó τ csak kör és cső szelvényre jelenik meg.', 'Torsional τ is shown for circular and tube sections only.'), 'start', 11, '#cc1100');
+  }
+  return o + '</svg>';
+}
+function xsBtns(stop) {
+  return [['sig', 'σ'], ['tau', 'τ'], ['hmh', 'σred']].map(([m, t]) => `<button class="xs-b${XS.mode === m ? ' on' : ''}" onclick="${stop ? 'event.stopPropagation();' : ''}xsMode('${m}')">${t}</button>`).join('');
+}
+function xsDraw() {
+  XS.r = 0;
+  try {
+    document.getElementById('xsTitle').textContent = xL('Keresztmetszet-feszültség', 'Cross-section stress');
+    document.getElementById('xsHint').textContent = xL('Kattints az ábrákra a sík rögzítéséhez · kattints ide a nagyításhoz', 'Click the diagrams to pin the plane · click here to enlarge');
+    const box = document.getElementById('xsMiniSvg'), head = document.getElementById('xsHead');
+    const R = xsCompute(); XS.R = R;
+    if (!R) { box.innerHTML = `<div class="xs-empty">${xL('Nincs megoldás – nem rajzolható.', 'No solution – nothing to draw.')}</div>`; head.innerHTML = ''; return; }
+    const tag = R.kind === 'pin' ? `<span class="xs-tag pin">${xL('rögzítve', 'pinned')} <a onclick="event.stopPropagation();xsUnpin()" title="${xL('Feloldás', 'Unpin')}">✕</a></span>` : `<span class="xs-tag">${R.kind === 'hov' ? xL('kurzor', 'cursor') : xL('|M|max helye', 'at |M|max')}</span>`;
+    head.innerHTML = `<b>x = ${R.x.toFixed(2)} m</b>${tag}<span style="flex:1"></span>${xsBtns(true)}`;
+    box.innerHTML = xsSvg(R, false);
+    if (XS.open) {
+      document.getElementById('xsMT').textContent = `${xL('Keresztmetszeti feszültségek', 'Cross-section stresses')} — x = ${R.x.toFixed(2)} m`;
+      document.getElementById('xsMB').innerHTML = xsBtns(false);
+      document.getElementById('xsExB').textContent = xL('Exportálás ▾', 'Export ▾');
+      document.getElementById('xsBig').innerHTML = xsSvg(R, true);
+    }
+  } catch (e) { console.error(e); }
+}
+function xsSched() { if (!XS.r) XS.r = requestAnimationFrame(xsDraw); }
+function xsPin() {
+  try {
+    const pl = document.getElementById('probeLayer'), c = lastRenderCtx;
+    if (!pl || !c || !XS.c || !XS.c.sys.valid) return;
+    let h = '';
+    const y0 = c.diagTopY, y1 = c.lastDiagY + 56;
+    if (XS.pin !== null) { const px = xToPx(Math.min(state.L, XS.pin)); h += `<line x1="${px}" y1="${y0}" x2="${px}" y2="${y1}" stroke="#cc1100" stroke-width="2"/><path d="M${px - 6} ${y0 - 9}L${px + 6} ${y0 - 9}L${px} ${y0}Z" fill="#cc1100"/>`; }
+    if (XS.sn !== null && state.probeX !== null && XS.pin === null) { const px = xToPx(XS.sn); h += `<path d="M${px} ${y0 - 8}l5 6l-5 6l-5 -6z" fill="#f59e0b" stroke="#111" stroke-width="1"/>`; }
+    if (h) pl.insertAdjacentHTML('beforeend', h);
+  } catch (e) {}
+}
+function xsMode(m) { XS.mode = m; xsDraw(); }
+function xsUnpin() { XS.pin = null; updateProbeOnly(); }
+function xsOpen() { if (!XS.R) return; XS.open = true; document.getElementById('xsModal').classList.add('open'); xsTrack('keresztmetszet-reszletes'); xsDraw(); }
+function xsClose() { XS.open = false; document.getElementById('xsModal').classList.remove('open'); xsMenuClose(); }
+function xsMenu(e) { e.stopPropagation(); document.getElementById('xsMenu').classList.toggle('open'); }
+function xsMenuClose() { document.getElementById('xsMenu').classList.remove('open'); }
+function xsExp(kind) {
+  const R = XS.R; if (!R) return;
+  xsMenuClose(); xsTrack('keresztmetszet-export-' + kind);
+  const str = xsSvg(R, true, true), nm = `statika_keresztmetszet_x${R.x.toFixed(2)}m.${kind}`, blob = new Blob([str], { type: 'image/svg+xml;charset=utf-8' });
+  if (kind === 'svg') { downloadBlob(blob, nm); return; }
+  const url = URL.createObjectURL(blob), img = new Image();
+  img.onload = () => { const cv = document.createElement('canvas'); cv.width = 1800; cv.height = 1200; const c = cv.getContext('2d'); c.fillStyle = '#fff'; c.fillRect(0, 0, 1800, 1200); c.drawImage(img, 0, 0, 1800, 1200); URL.revokeObjectURL(url); cv.toBlob(b => { if (b) downloadBlob(b, nm); else alert(xL('A kép exportálása nem sikerült.', 'Image export failed.')); }, 'image/jpeg', .94); };
+  img.onerror = () => { URL.revokeObjectURL(url); alert(xL('A kép exportálása nem sikerült.', 'Image export failed.')); };
+  img.src = url;
+}
+document.addEventListener('click', xsMenuClose);
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && XS.open) xsClose(); });
+mainSvgEl.addEventListener('click', (e) => {
+  if (state.dragExisting || state.paletteDrag) return;
+  const r = mainSvgEl.getBoundingClientRect(), SH = state.viewMode === '3d' ? 1450 : 850;
+  const relX = ((e.clientX - r.left) / r.width) * SVG_W, relY = ((e.clientY - r.top) / r.height) * SH;
+  if (relY < 225) return;
+  const x = xsSnap(Number(Math.max(0, Math.min(state.L, pxToX(relX))).toFixed(3)));
+  XS.pin = (XS.pin !== null && Math.abs(xToPx(XS.pin) - xToPx(x)) < 4) ? null : x;
+  updateProbeOnly();
+});
+
 applyLangChrome();
 walkLang(document.body);
 updateUndoRedoButtons();
 renderSectionInputs();
 recalculate();
-try { if (!localStorage.getItem('statika_help_seen')) toggleHelp(true); } catch (e) {}
+lastCommittedSnapshot = captureModelSnapshot();
 </script>
 </body>
 </html>
