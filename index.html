@@ -3,9 +3,38 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="keywords" content="statika megoldó, tartóanalízis, nyíróerő ábra, hajlítónyomaték ábra, lehajlás számítás, keresztmetszeti feszültség, Euler-Bernoulli gerenda, szilárdságtan, mérnök hallgató, 2D 3D beam solver, shear moment deflection calculator">
+<meta name="author" content="Seller Fülöp">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://sellerfulop.github.io/Statika-megoldoV3/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Statika Megoldó 4.02 – 2D / 3D Tartóanalízis">
+<meta property="og:description" content="Ingyenes böngészős statikai megoldó reakcióerőkkel, M–V–N–w ábrákkal, szakaszfüggvényekkel és keresztmetszeti feszültség-hőtérképpel magyar és angol nyelven.">
+<meta property="og:locale" content="hu_HU">
+<meta property="og:site_name" content="Statika Megoldó">
+<meta property="og:url" content="https://sellerfulop.github.io/Statika-megoldoV3/">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Statika Megoldó 4.02 – 2D / 3D tartóanalízis">
+<meta name="twitter:description" content="Ingyenes böngészős statikai megoldó reakcióerőkkel, M–V–N–w ábrákkal, szakaszfüggvényekkel és keresztmetszeti feszültség-hőtérképpel.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Statika Megoldó 4.02",
+  "url": "https://sellerfulop.github.io/Statika-megoldoV3/",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Any (Web Browser)",
+  "inLanguage": ["hu", "en"],
+  "author": {
+    "@type": "Person",
+    "name": "Seller Fülöp"
+  },
+  "description": "2D és 3D gerendamodellező statikai megoldó reakcióerőkkel, M–V–N–w ábrákkal, szakaszfüggvényekkel és keresztmetszeti feszültség-ellenőrzéssel."
+}
+</script>
 <meta name="description" content="2D és 3D gerendamodellező statikai megoldó reakcióerőkkel, N–V–M ábrákkal, lehajlással és közelítő keresztmetszeti feszültség-ellenőrzéssel.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%230033cc%27/%3E%3Cpath d=%27M4 16h24M16 16v9%27 stroke=%27white%27 stroke-width=%273%27/%3E%3C/svg%3E">
-<title>Statika Megoldó 3.03 – 2D / 3D tartóanalízis</title>
+<title>Statika Megoldó 4.02 – 2D / 3D tartóanalízis, nyíróerő, hajlítónyomaték, lehajlás és feszültség</title>
 <style>
   :root {
     --bg: #ffffff;
@@ -734,7 +763,7 @@ input, select, textarea { user-select: text; }
 
 <header>
   <div class="brand">
-    <h1>STATIKA-MEGOLDÓ 3.03 // TARTÓANALÍZIS</h1>
+    <h1>STATIKA-MEGOLDÓ 4.02 // TARTÓANALÍZIS</h1>
     <span id="subTitle">2D Síkbeli rúd (M · V · N · w)</span>
   </div>
 
@@ -744,6 +773,15 @@ input, select, textarea { user-select: text; }
   </div>
 
   <div class="header-controls">
+    <select id="presetSelect" class="btn" onchange="loadPresetModel(this.value); this.value='';" title="Előre beállított mérnöki példafeladatok" style="padding:5px 8px; font-family:var(--font-tech);">
+      <option value="">Példa ▾</option>
+      <option value="simply_supported">Kéttámaszú + F + p</option>
+      <option value="cantilever">Konzol (befogás) + p</option>
+      <option value="overhang">Konzolos kéttámaszú + M</option>
+      <option value="triangular">Háromszög (lineáris) teher</option>
+      <option value="spatial_3d">3D hajlítás + csavarás (Mx)</option>
+    </select>
+    <button class="btn" onclick="copyShareLink(this)" title="Megosztható link másolása a jelenlegi modellről">Link másolása</button>
     <button class="btn" onclick="toggleHelp(true)" title="Használati útmutató">Súgó</button>
     <button class="btn" onclick="document.getElementById('fileLoader').click()" title="JSON modell betöltése">Import</button>
     <input type="file" id="fileLoader" accept=".json,application/json" style="display:none" onchange="importJSON(event)">
@@ -1222,7 +1260,7 @@ function exportJPG() {
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(url);
-    canvas.toBlob((blob) => { if (blob) downloadBlob(blob, 'statika-megoldo3.03_abrak.jpg'); else alert(LANG === 'en' ? 'Image export failed.' : 'A kép exportálása nem sikerült.'); }, 'image/jpeg', 0.94);
+    canvas.toBlob((blob) => { if (blob) downloadBlob(blob, 'statika-megoldo4.02_abrak.jpg'); else alert(LANG === 'en' ? 'Image export failed.' : 'A kép exportálása nem sikerült.'); }, 'image/jpeg', 0.94);
   };
   img.onerror = () => {
     URL.revokeObjectURL(url);
@@ -3649,7 +3687,7 @@ function exportJSON() {
     section: state.section,
     items: state.items
   }, null, 2);
-  downloadBlob(new Blob([data], { type: 'application/json' }), 'statika-megoldo3.03_modell.json');
+  downloadBlob(new Blob([data], { type: 'application/json' }), 'statika-megoldo4.02_modell.json');
 }
 function importJSON(e) {
   const file = e.target.files && e.target.files[0];
@@ -3716,7 +3754,7 @@ function importJSON(e) {
 }
 
 function exportSVG() {
-  downloadBlob(new Blob([buildExportSvg().str], { type: 'image/svg+xml;charset=utf-8' }), 'statika-megoldo3.03_abrak.svg');
+  downloadBlob(new Blob([buildExportSvg().str], { type: 'image/svg+xml;charset=utf-8' }), 'statika-megoldo4.02_abrak.svg');
 }
 
 // Alapértelmezett induló tartó
@@ -3787,7 +3825,7 @@ window.addEventListener('keydown', (e) => {
 // NYELV / LANGUAGE (HU ⇄ EN)
 // ============================================================================
 const EN = {
-  "STATIKA-MEGOLDÓ 3.03 // TARTÓANALÍZIS": "STATICS SOLVER 3.03 // BEAM ANALYSIS",
+  "STATIKA-MEGOLDÓ 4.02 // TARTÓANALÍZIS": "STATICS SOLVER 4.02 // BEAM ANALYSIS",
   "2D Síkbeli rúd (M · V · N · w)": "2D planar beam (M · V · N · w)",
   "3D Térbeli rúd (Mz · My · Mx · Vy · Vz · N)": "3D spatial beam (Mz · My · Mx · Vy · Vz · N)",
   "3D Térbeli rúd (Mz · My · Mx · Vy · Vz · N · wy · wz)": "3D spatial beam (Mz · My · Mx · Vy · Vz · N · wy · wz)",
@@ -4042,7 +4080,223 @@ function setLang(l) {
   restoreLang();
   LANG = l;
   try { localStorage.setItem('statika_lang', l); } catch (e) {}
-  applyLangChrome();
+  
+// ============================================================================
+// PÉLDAFELADATOK ÉS MEGOSZTHATÓ LINK (#model=...)
+// ============================================================================
+const PRESETS = {
+  simply_supported: {
+    viewMode: '2d',
+    L: 6,
+    E: 210,
+    nu: 0.3,
+    fy: 235,
+    section: { type: 'rect', b: 100, h: 200 },
+    items: [
+      { kind: 'pin', plane: 'xy', x: 0, angle: 0 },
+      { kind: 'roller', plane: 'xy', x: 6, angle: 0 },
+      { kind: 'force', plane: 'xy', x: 2, val: 12, angle: 0, color: '#0033cc' },
+      { kind: 'dist', plane: 'xy', x: 3.5, x2: 6, val: 4, angle: 0, color: '#d97706' }
+    ]
+  },
+  cantilever: {
+    viewMode: '2d',
+    L: 4,
+    E: 210,
+    nu: 0.3,
+    fy: 235,
+    section: { type: 'i_beam', b: 120, h: 200, tw: 8, tf: 12 },
+    items: [
+      { kind: 'fixed', plane: 'xy', x: 0, angle: 0 },
+      { kind: 'dist', plane: 'xy', x: 0, x2: 4, val: 6, angle: 0, color: '#7c3aed' },
+      { kind: 'force', plane: 'xy', x: 4, val: 8, angle: 0, color: '#0033cc' }
+    ]
+  },
+  overhang: {
+    viewMode: '2d',
+    L: 8,
+    E: 210,
+    nu: 0.3,
+    fy: 235,
+    section: { type: 'rhs', b: 120, h: 180, t: 8 },
+    items: [
+      { kind: 'pin', plane: 'xy', x: 1, angle: 0 },
+      { kind: 'roller', plane: 'xy', x: 6, angle: 0 },
+      { kind: 'dist', plane: 'xy', x: 1, x2: 6, val: 5, angle: 0, color: '#059669' },
+      { kind: 'moment', plane: 'xy', x: 8, val: 15, angle: 0, color: '#d97706' }
+    ]
+  },
+  triangular: {
+    viewMode: '2d',
+    L: 6,
+    E: 210,
+    nu: 0.3,
+    fy: 235,
+    section: { type: 'rect', b: 100, h: 220 },
+    items: [
+      { kind: 'pin', plane: 'xy', x: 0, angle: 0 },
+      { kind: 'roller', plane: 'xy', x: 6, angle: 0 },
+      { kind: 'lin_dist', plane: 'xy', x: 0, x2: 6, val: 0, val2: 10, angle: 0, color: '#0284c7' }
+    ]
+  },
+  spatial_3d: {
+    viewMode: '3d',
+    L: 5,
+    E: 210,
+    nu: 0.3,
+    fy: 275,
+    section: { type: 'tube', D: 140, d_in: 116 },
+    items: [
+      { kind: 'fixed', plane: 'xy', x: 0, angle: 0 },
+      { kind: 'roller', plane: 'xy', x: 5, angle: 0 },
+      { kind: 'roller', plane: 'xz', x: 5, angle: 0 },
+      { kind: 'force', plane: 'xy', x: 2.5, val: 10, angle: 0, color: '#0033cc' },
+      { kind: 'moment', plane: 'yz', x: 3.5, val: 12, angle: 0, color: '#d97706' }
+    ]
+  }
+};
+
+function applyModelObject(obj, skipUndo = false) {
+  if (!obj || typeof obj !== 'object' || !Array.isArray(obj.items)) return;
+  const finite = (v, fallback, min, max) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  const validKinds = ['pin','roller','fixed','force','moment','dist','lin_dist'];
+  const incoming = obj.items.filter(it => it && validKinds.includes(it.kind));
+  const newL = finite(obj.L, 6, 0.5, 50);
+  if (!skipUndo) pushUndo();
+  state.L = newL;
+  document.getElementById('beamLen').value = newL;
+  document.getElementById('youngMod').value = finite(obj.E, 210, 1, 1000);
+  document.getElementById('poissonNu').value = finite(obj.nu, 0.3, -0.99, 0.499);
+  document.getElementById('yieldFy').value = finite(obj.fy, 235, 10, 2000);
+  const allowedSections = ['rect','circle','tube','rhs','u_channel','i_beam'];
+  if (obj.section && allowedSections.includes(obj.section.type)) {
+    state.section = { ...state.section, ...obj.section };
+  }
+  sanitizeSection(state.section);
+  document.getElementById('secType').value = state.section.type;
+  renderSectionInputs();
+  state.items = incoming.map(it => {
+    const kind = it.kind;
+    const plane = kind === 'moment' && ['xy','xz','yz'].includes(it.plane) ? it.plane : (it.plane === 'xz' ? 'xz' : 'xy');
+    const x = finite(it.x, 0, 0, state.L);
+    const item = {
+      id: nextId++,
+      kind,
+      plane,
+      x,
+      angle: finite(it.angle, 0, -360, 360),
+      val: finite(it.val, 0, -1e5, 1e5),
+      color: safeHexColor(it.color, '#2457c5')
+    };
+    if (kind === 'dist' || kind === 'lin_dist') {
+      item.x2 = finite(it.x2, Math.min(state.L, x + 0.01), 0, state.L);
+      if (kind === 'lin_dist') item.val2 = finite(it.val2, 0, -1e5, 1e5);
+      normalizeSpanLoad(item);
+    }
+    if (kind === 'pin' || kind === 'roller' || kind === 'fixed') {
+      item.plane = kind === 'roller' && it.plane === 'xz' ? 'xz' : 'xy';
+    }
+    return item;
+  });
+  colorCursor = state.items.filter(i => ['force','moment','dist','lin_dist'].includes(i.kind)).length;
+  state.selectedId = null;
+  state.probeX = null;
+  state.viewMode = obj.viewMode === '3d' ? '3d' : '2d';
+  setViewMode(state.viewMode);
+  if (LANG === 'en') walkLang(document.body);
+  lastCommittedSnapshot = captureModelSnapshot();
+}
+
+function loadPresetModel(key) {
+  if (!key || !PRESETS[key]) return;
+  applyModelObject(PRESETS[key], false);
+  trackUse('pelda-' + key);
+}
+
+function encodeModelHash() {
+  const payload = {
+    v: state.viewMode === '3d' ? 1 : 0,
+    L: state.L,
+    E: Number(document.getElementById('youngMod').value) || 210,
+    nu: Number(document.getElementById('poissonNu').value) || 0.3,
+    fy: Number(document.getElementById('yieldFy').value) || 235,
+    sec: state.section,
+    items: state.items.map(it => {
+      const o = { k: it.kind, x: it.x };
+      if (it.plane && it.plane !== 'xy') o.p = it.plane;
+      if (typeof it.x2 === 'number') o.x2 = it.x2;
+      if (typeof it.val === 'number') o.v = it.val;
+      if (typeof it.val2 === 'number') o.v2 = it.val2;
+      if (it.angle) o.a = it.angle;
+      if (it.color) o.c = it.color;
+      return o;
+    })
+  };
+  const jsonStr = JSON.stringify(payload);
+  const bytes = new TextEncoder().encode(jsonStr);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return 'model=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function decodeModelHash(hashStr) {
+  const h = (hashStr || '').replace(/^#/, '');
+  if (!h.startsWith('model=')) return null;
+  const b64 = h.slice(6).replace(/-/g, '+').replace(/_/g, '/');
+  const pad = b64.length % 4 ? '='.repeat(4 - (b64.length % 4)) : '';
+  const bin = atob(b64 + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const p = JSON.parse(new TextDecoder().decode(bytes));
+  if (!p || !Array.isArray(p.items)) return null;
+  return {
+    viewMode: p.v === 1 ? '3d' : '2d',
+    L: p.L,
+    E: p.E,
+    nu: p.nu,
+    fy: p.fy,
+    section: p.sec,
+    items: p.items.map(o => ({
+      kind: o.k,
+      plane: o.p || 'xy',
+      x: o.x,
+      x2: o.x2,
+      val: o.v,
+      val2: o.v2,
+      angle: o.a || 0,
+      color: o.c
+    }))
+  };
+}
+
+function copyShareLink(btn) {
+  try {
+    const hash = encodeModelHash();
+    const url = window.location.href.split('#')[0] + '#' + hash;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).catch(() => {});
+    }
+    window.history.replaceState(null, '', '#' + hash);
+    trackUse('link-megosztas');
+    if (btn) {
+      const orig = btn.textContent;
+      btn.textContent = LANG === 'en' ? 'Copied!' : 'Másolva!';
+      setTimeout(() => { btn.textContent = orig; }, 1600);
+    }
+  } catch (e) {}
+}
+
+window.addEventListener('hashchange', () => {
+  const decoded = decodeModelHash(window.location.hash);
+  if (decoded) applyModelObject(decoded, false);
+});
+
+const initialHashModel = decodeModelHash(window.location.hash);
+if (initialHashModel) applyModelObject(initialHashModel, true);
+applyLangChrome();
   walkLang(document.body);
   recalculate();
   trackUse('nyelv-' + l);
